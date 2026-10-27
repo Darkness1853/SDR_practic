@@ -5,5 +5,5 @@
 ## Результат
 
 <p align="center">
-  <img src="../../picture/practice_2_1.png" alt="Просто картинка" width="500">
+  <img src="../images/practice_2_1.png" alt="Просто картинка" width="500">
 </p>

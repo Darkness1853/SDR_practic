@@ -43,9 +43,9 @@
 build/
 Build/
 build-*/
-
+lib/
 .vscode
-
+*.pcm
 secret.txt
 # CMake generated files
 CMakeFiles/

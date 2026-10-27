@@ -8,6 +8,6 @@
 
 
 <p align="center">
-  <img src="../../picture/practice_3_1.png" alt="Просто картинка" width="500">
+  <img src="../images/practice_3_1.png" alt="Просто картинка" width="500">
 </p>
 
