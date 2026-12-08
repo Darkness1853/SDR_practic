@@ -43,7 +43,8 @@
 build/
 Build/
 build-*/
-lib/
+lib/*/build/
+lib/*/install/
 .vscode
 *.pcm
 secret.txt

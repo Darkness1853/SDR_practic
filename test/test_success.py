@@ -2,7 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # Открываем файл для чтения
-name = "../txdata.pcm" 
+name = "./pluto1.pcm"
 
 data = []
 imag = []
@@ -26,6 +26,7 @@ with open(name, "rb") as f:
 # fig, axs = plt.subplots(2, 1, layout='constrained')
 plt.figure(1)
 # axs[1].plot(count, np.abs(data),  color='grey')  # Используем scatter для диаграммы созвездия
-plt.plot(count,(imag),color='red')  # Используем scatter для диаграммы созвездия
-plt.plot(count,(real), color='blue')  # Используем scatter для диаграммы созвездия
+plt.plot(count,(imag),color='red', label='imag')  # Используем scatter для диаграммы созвездия
+plt.plot(count,(real), color='blue', label='real')  # Используем scatter для диаграммы созвездия
+plt.legend()
 plt.show()
