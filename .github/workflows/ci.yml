@@ -20,6 +20,7 @@ jobs:
           sudo apt-get install -y \
             build-essential cmake git \
             libusb-1.0-0-dev libxml2-dev libbison-dev flex libcdk5-dev \
+            libavahi-common-dev libavahi-client-dev libaio-dev \
             libsdl2-dev libgl-dev \
             python3-numpy python3-matplotlib python3-tk
 
