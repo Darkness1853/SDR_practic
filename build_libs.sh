@@ -3,6 +3,11 @@ set -e
 
 PROJECT_ROOT=$(cd "$(dirname "$0")" && pwd)
 
+if [ ! -f "$PROJECT_ROOT/lib/libiio/CMakeLists.txt" ] || [ ! -f "$PROJECT_ROOT/lib/SoapySDR/CMakeLists.txt" ]; then
+    echo ">>> Инициализация сабмодулей (lib/)..."
+    git -C "$PROJECT_ROOT" submodule update --init --recursive
+fi
+
 echo "=========================================="
 echo "    Сборка зависимостей SDR (lib/)       "
 echo "=========================================="

@@ -38,19 +38,27 @@ sudo -v
 sudo env \
     LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
     SOAPY_SDR_PLUGIN_PATH="$SOAPY_SDR_PLUGIN_PATH" \
-    "$PROJECT_ROOT/build/main_rx" "$URI_RX" < /dev/null &
-RX_PID=$!
+    DISPLAY="$DISPLAY" \
+    XAUTHORITY="$XAUTHORITY" \
+    WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+    "$PROJECT_ROOT/build/sdr_gui" "$URI_RX" < /dev/null &
+GUI_PID=$!
 
 sleep 1.5
 
 sudo env \
     LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
     SOAPY_SDR_PLUGIN_PATH="$SOAPY_SDR_PLUGIN_PATH" \
-    "$PROJECT_ROOT/build/main_tx" "$URI_TX" < /dev/null
-TX_RC=$?
+    "$PROJECT_ROOT/build/main_tx" "$URI_TX" < /dev/null &
+TX_PID=$!
 
-wait "$RX_PID"
+wait "$GUI_PID"
 RX_RC=$?
+
+sudo kill "$TX_PID" 2>/dev/null || true
+wait "$TX_PID" 2>/dev/null || true
+TX_RC=0
 
 stty onlcr 2>/dev/null || true
 

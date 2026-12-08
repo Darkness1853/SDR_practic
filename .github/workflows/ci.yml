@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake git \
+            libusb-1.0-0-dev libxml2-dev libbison-dev flex libcdk5-dev \
+            libsdl2-dev libgl-dev \
+            python3-numpy python3-matplotlib python3-tk
+
+      - name: Cache SDR libraries
+        id: cache-libs
+        uses: actions/cache@v4
+        with:
+          path: |
+            lib/libiio/install
+            lib/libad9361-iio/install
+            lib/SoapySDR/install
+            lib/SoapyPlutoSDR/install
+          key: ${{ runner.os }}-sdr-libs-${{ hashFiles('build_libs.sh', '.gitmodules') }}
+
+      - name: Build SDR libraries
+        if: steps.cache-libs.outputs.cache-hit != 'true'
+        run: ./build_libs.sh
+
+      - name: Configure and build project
+        run: |
+          cmake -S . -B build -DCMAKE_CXX_FLAGS="-Wall -Wextra"
+          cmake --build build -j"$(nproc)"
+
+      - name: Check shell and Python scripts
+        run: |
+          bash -n run.sh build_libs.sh
+          python3 -m py_compile test/test_success.py
+
+      - name: Verify local links in README and docs
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+
+          files = ["README.md", "docs/README.md"]
+          for root, _, names in os.walk("docs"):
+              if root.count(os.sep) == 1:
+                  for n in names:
+                      if n.endswith(".md"):
+                          files.append(os.path.join(root, n))
+
+          errors = []
+          link_re = re.compile(r'\[[^\]]*\]\(([^)]+)\)|<img[^>]+src="([^"]+)"')
+          for md in sorted(set(files)):
+              if not os.path.exists(md):
+                  continue
+              base = os.path.dirname(md)
+              with open(md, encoding="utf-8") as f:
+                  for lineno, line in enumerate(f, 1):
+                      for m in link_re.finditer(line):
+                          target = m.group(1) or m.group(2)
+                          if target.startswith(("http://", "https://", "#")):
+                              continue
+                          target_path = target.split("#", 1)[0]
+                          resolved = os.path.normpath(os.path.join(base, target_path))
+                          if not os.path.exists(resolved):
+                              errors.append(f"{md}:{lineno}: broken link '{target}' -> '{resolved}'")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"Verified links in {len(set(files))} markdown files.")
+          EOF

@@ -10,3 +10,9 @@
 [submodule "lib/SoapyPlutoSDR"]
 	path = lib/SoapyPlutoSDR
 	url = https://github.com/TelecomDep/SoapyPlutoSDR.git
+[submodule "gui/third_party/imgui"]
+	path = gui/third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "gui/third_party/implot"]
+	path = gui/third_party/implot
+	url = https://github.com/epezent/implot.git

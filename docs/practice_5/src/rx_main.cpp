@@ -28,13 +28,6 @@ static SoapySDR::Device *open_rx_device(const std::string &uri)
             args["loopback"] = "0";
             return SoapySDR::Device::make(args);
         } catch (...) {
-            if (attempt == 9) {
-                SoapySDR::Kwargs args;
-                args["driver"] = "plutosdr";
-                args["uri"] = uri;
-                args["loopback"] = "0";
-                return SoapySDR::Device::make(args);
-            }
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
         }
     }
