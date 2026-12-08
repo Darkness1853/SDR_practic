@@ -10,6 +10,10 @@ set(SOAPY_SDR_ROOT  ${LIB_ROOT}/SoapySDR/install)
 set(LIBIIO_ROOT     ${LIB_ROOT}/libiio/install)
 set(LIBAD9361_ROOT  ${LIB_ROOT}/libad9361-iio/install)
 
+if(NOT EXISTS "${SOAPY_SDR_ROOT}")
+    message(FATAL_ERROR "Не найдена установленная библиотека SoapySDR (${SOAPY_SDR_ROOT}). Сначала выполните: ./build_libs.sh")
+endif()
+
 list(APPEND CMAKE_PREFIX_PATH ${SOAPY_SDR_ROOT})
 list(APPEND CMAKE_PREFIX_PATH ${LIBIIO_ROOT})
 list(APPEND CMAKE_PREFIX_PATH ${LIBAD9361_ROOT})

@@ -53,8 +53,8 @@ sudo env \
     "$PROJECT_ROOT/build/main_tx" "$URI_TX" < /dev/null &
 TX_PID=$!
 
-wait "$GUI_PID"
-RX_RC=$?
+RX_RC=0
+wait "$GUI_PID" || RX_RC=$?
 
 sudo kill "$TX_PID" 2>/dev/null || true
 wait "$TX_PID" 2>/dev/null || true
