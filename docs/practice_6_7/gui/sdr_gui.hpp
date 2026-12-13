@@ -1,0 +1,68 @@
+#pragma once
+
+#include "sdr_config.hpp"
+
+#include <atomic>
+#include <cstddef>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+struct SignalStats {
+    double i_min = 0.0;
+    double i_max = 0.0;
+    double q_min = 0.0;
+    double q_max = 0.0;
+    double i_rms = 0.0;
+    double q_rms = 0.0;
+};
+
+class SdrGuiApp {
+public:
+    explicit SdrGuiApp(const std::string &source = "pluto1.pcm", double rx_freq_hz = 800e6);
+    ~SdrGuiApp();
+
+    void apply_theme();
+    void render();
+    bool load_file(const std::string &path);
+
+private:
+    void start_live_rx(const std::string &uri, double rx_freq_hz);
+    void stop_live_rx();
+    void rx_worker(std::string uri, double rx_freq_hz);
+    void sync_live_snapshot();
+    void update_stats();
+    void render_sidebar();
+    void render_plots();
+
+    SdrConfig cfg_{};
+    std::string source_;
+    std::string status_msg_;
+
+    std::atomic<bool> live_mode_{false};
+    std::atomic<bool> rx_running_{false};
+    std::atomic<bool> paused_{false};
+    std::atomic<size_t> rx_buffers_{0};
+    std::atomic<size_t> rx_total_samples_{0};
+    std::thread rx_thread_;
+    std::mutex data_mutex_;
+
+    std::vector<float> ring_i_;
+    std::vector<float> ring_q_;
+    size_t ring_capacity_ = 100000;
+    size_t ring_write_pos_ = 0;
+    size_t ring_count_ = 0;
+
+    std::vector<float> samples_i_;
+    std::vector<float> samples_q_;
+    std::vector<float> samples_mag_;
+    std::vector<float> sample_idx_;
+    SignalStats stats_{};
+
+    int view_offset_ = 0;
+    int view_length_ = 25000;
+    bool show_i_ = true;
+    bool show_q_ = true;
+    bool show_mag_ = false;
+};

@@ -1,0 +1,117 @@
+<p align="right"><b>Language / Язык:</b> <a href="README.md">Русский</a> | English</p>
+
+# Documentation and Practice Reports - SDR
+
+## Table of Contents
+
+- [Detailed Practice Descriptions](#detailed-practice-descriptions)
+  - [Practice 1 - Building a Radio Receiver in GNU Radio](#practice-1---building-a-radio-receiver-in-gnu-radio)
+  - [Practice 2 - Spectrum Analysis and Wi-Fi Traffic](#practice-2---spectrum-analysis-and-wi-fi-traffic)
+  - [Practices 3-4 - Programmatic Control via SoapySDR and IQ Sample Reading](#practices-3-4---programmatic-control-via-soapysdr-and-iq-sample-reading)
+  - [Practice 5 - Streaming Periodic Pulses Between Two Pluto SDRs](#practice-5---streaming-periodic-pulses-between-two-pluto-sdrs)
+  - [Practices 6-7 - Architecture Refactoring, Digital Modulation, Convolution, and ImGui Live Analyzer](#practices-6-7---architecture-refactoring-digital-modulation-convolution-and-imgui-live-analyzer)
+
+---
+
+## Detailed Practice Descriptions
+
+### Practice 1 - Building a Radio Receiver in GNU Radio
+
+<details><summary>Task Details</summary>
+
+- **Goal:** get familiar with SDR architecture, **GNU Radio Companion**, and the **Adalm-Pluto SDR** board.
+- **Result:** built a commercial-band WFM broadcast receiver (87.5-108 MHz) with channel filtering, resampling, and audio playback.
+
+<p align="center">
+  <img src="images/practice_1.png" alt="GNU Radio WFM Flowgraph" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_1_2.jpg" alt="Spectrum and Result" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 2 - Spectrum Analysis and Wi-Fi Traffic
+
+<details><summary>Task Details</summary>
+
+- **Goal:** build a high-frequency receiver and analyze real radio signal activity on the spectrum.
+- **Result:** tuned the receiver to 2.437 GHz (Wi-Fi channel 6) and visualized packet energy bursts using a Waterfall Sink.
+
+<p align="center">
+  <img src="images/practice_2_1.png" alt="Wi-Fi Signal Spectrum" width="600">
+</p>
+
+</details>
+
+---
+
+### Practices 3-4 - Programmatic Control via SoapySDR and IQ Sample Reading
+
+<details><summary>Task Details</summary>
+
+- **Goal:** build and test the instructor's baseline transmitter/receiver code.
+- **Implementation:**
+  - Device initialization by URI (`usb:`) with direct USB mode and hardware timestamping (`timestamp_every=1920`).
+  - Carrier frequency configuration (800 MHz) and sample rate (1 MS/s).
+  - Gain configuration: RX Gain (+30 dB), TX Gain (+40 dB).
+  - Rectangular pulse transmission scheduled with hardware timestamps (4 ms ahead).
+  - Reading IQ buffers of size MTU and saving them to `txdata.pcm`.
+- **Result:** verified TX -> RX signal reception via [test/test_success.py](../test/test_success.py).
+
+<p align="center">
+  <img src="images/practice_3_1.png" alt="I and Q Visualization" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 5 - Streaming Periodic Pulses Between Two Pluto SDRs
+
+<details><summary>Task Details</summary>
+
+Rewrote the project in C++, split transmitter ([tx_main.cpp](../src/tx_main.cpp)) and receiver ([rx_main.cpp](../src/rx_main.cpp)) into two separate processes for two Adalm-Pluto SDRs, and configured periodic pulse streaming saved to `pluto1.pcm` via [run.sh](../run.sh). Plots generated with [test_success.py](../test/test_success.py).
+
+- **Added functionality:** separate TX and RX execution on two devices, timestamp-synchronized transmission ahead of the RX clock, and continuous binary IQ recording.
+
+<p align="center">
+  <img src="images/practice_5_1.png" alt="Plot 1" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_5_2.jpg" alt="Plot 2" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_5_3.jpg" alt="Plot 3" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_5_4.jpg" alt="Plot 4" width="600">
+</p>
+
+</details>
+
+---
+
+### Practices 6-7 - Architecture Refactoring, Digital Modulation, Convolution, and ImGui Live Analyzer
+
+<details><summary>Task Details</summary>
+
+Split the project into clean modules (`include/`, `src/`, `gui/`), implemented digital modulation with pulse-shaping convolution ([tx_signal.cpp](../src/tx_signal.cpp)), and added a live ImGui signal viewer ([sdr_gui.cpp](../gui/sdr_gui.cpp)) launched via [run.sh](../run.sh) (`rx+gui`, then `tx`).
+
+- **Added functionality:**
+  - Bit generator - converts a text string into a stream of zeros and ones.
+  - Digital modulation (BPSK and QPSK) - maps bits to complex symbols on the `I/Q` plane (1 or 2 bits per symbol).
+  - Upsampling - inserts zeros between symbols, expanding each symbol to 10 samples.
+  - Linear convolution - convolves the upsampled stream with a rectangular window to produce flat rectangular pulses.
+  - Live visualization (GUI) - receives IQ samples in a background thread (or reads a recorded file) and plots real-time `I/Q` waveforms and constellation diagrams.
+
+<p align="center">
+  <img src="images/practice_6_1.png" alt="Waveform" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_6_2.png" alt="Constellation" width="600">
+</p>
+
+</details>
