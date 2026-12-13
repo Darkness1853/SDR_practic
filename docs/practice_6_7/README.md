@@ -1,3 +1,5 @@
+<p align="right"><b>Язык / Language:</b> Русский | <a href="README.en.md">English</a></p>
+
 # Практики 6-7 - Рефакторинг кода, BPSK/QPSK-модуляция, свертка и вывод сигнала в ImGui
 
 Удалось разделить код на модули, добавить цифровую модуляцию со сверткой ([tx_signal.cpp](src/tx_signal.cpp)) и сделать интерфейс на ImGui ([sdr_gui.cpp](gui/sdr_gui.cpp)), который в фоне принимает сигнал с PlutoSDR и сразу рисует график I/Q и созвездие.

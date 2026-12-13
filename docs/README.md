@@ -1,3 +1,5 @@
+<p align="right"><b>Язык / Language:</b> Русский | <a href="README.en.md">English</a></p>
+
 # Документация и отчеты по практическим работам - SDR
 
 ## Содержание

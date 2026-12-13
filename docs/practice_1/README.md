@@ -1,4 +1,6 @@
 
+<p align="right"><b>Язык / Language:</b> Русский | <a href="README.en.md">English</a></p>
+
 # Практика 1 - Архитектура Adalm Pluto SDR. GNU Radio. Построение радио-приёмника
 
 Удалось настроить SDR на FM-диапазон (87.5-108 МГц) и вывести звук.

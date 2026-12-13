@@ -275,9 +275,15 @@ void SdrGuiApp::update_stats()
 
 void SdrGuiApp::render_sidebar()
 {
+    auto tr = [&](const char *ru, const char *en) { return lang_en_ ? en : ru; };
+
     ImGui::BeginChild("Sidebar", ImVec2(310.0f, 0.0f), true);
 
     ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "PlutoSDR Signal Analyzer");
+    ImGui::SameLine(ImGui::GetContentRegionAvail().x - 32.0f);
+    if (ImGui::SmallButton(lang_en_ ? "EN" : "RU")) {
+        lang_en_ = !lang_en_;
+    }
     ImGui::Separator();
 
     {
@@ -286,21 +292,22 @@ void SdrGuiApp::render_sidebar()
     }
 
     if (live_mode_.load()) {
-        ImGui::Text("Буферов RX: %zu", rx_buffers_.load());
-        ImGui::Text("Принято сэмплов: %zu", rx_total_samples_.load());
-        if (ImGui::Button(paused_.load() ? "Продолжить" : "Пауза", ImVec2(-1.0f, 0.0f))) {
+        ImGui::Text("%s: %zu", tr("Буферов RX", "RX Buffers"), rx_buffers_.load());
+        ImGui::Text("%s: %zu", tr("Принято сэмплов", "Total Samples"), rx_total_samples_.load());
+        if (ImGui::Button(paused_.load() ? tr("Продолжить", "Resume") : tr("Пауза", "Pause"),
+                          ImVec2(-1.0f, 0.0f))) {
             paused_.store(!paused_.load());
         }
     }
 
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "Окно отображения");
+    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Окно отображения", "Display Window"));
 
     const int total = static_cast<int>(samples_i_.size());
     if (total > 0) {
-        ImGui::SliderInt("Смещение", &view_offset_, 0, std::max(0, total - 1));
-        ImGui::SliderInt("Длина", &view_length_, 500, std::min(total, 100000));
+        ImGui::SliderInt(tr("Смещение", "Offset"), &view_offset_, 0, std::max(0, total - 1));
+        ImGui::SliderInt(tr("Длина", "Length"), &view_length_, 500, std::min(total, 100000));
 
         if (ImGui::Button("4k", ImVec2(64.0f, 0.0f))) view_length_ = std::min(total, 4000);
         ImGui::SameLine();
@@ -314,16 +321,16 @@ void SdrGuiApp::render_sidebar()
 
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "Каналы");
+    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Каналы", "Channels"));
     ImGui::Checkbox("Real (I)", &show_i_);
     ImGui::Checkbox("Imag (Q)", &show_q_);
-    ImGui::Checkbox("Огибающая |z|", &show_mag_);
+    ImGui::Checkbox(tr("Огибающая |z|", "Envelope |z|"), &show_mag_);
 
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "Статистика");
-    ImGui::Text("В окне: %zu (%.3f с)", samples_i_.size(),
-                static_cast<double>(samples_i_.size()) / cfg_.sample_rate);
+    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Статистика", "Statistics"));
+    ImGui::Text("%s: %zu (%.3f %s)", tr("В окне", "Samples"), samples_i_.size(),
+                static_cast<double>(samples_i_.size()) / cfg_.sample_rate, tr("с", "s"));
     ImGui::Text("I: min %.0f | max %.0f | RMS %.1f", stats_.i_min, stats_.i_max, stats_.i_rms);
     ImGui::Text("Q: min %.0f | max %.0f | RMS %.1f", stats_.q_min, stats_.q_max, stats_.q_rms);
 
@@ -332,6 +339,8 @@ void SdrGuiApp::render_sidebar()
 
 void SdrGuiApp::render_plots()
 {
+    auto tr = [&](const char *ru, const char *en) { return lang_en_ ? en : ru; };
+
     ImGui::BeginChild("PlotsArea", ImVec2(0.0f, 0.0f), false);
 
     const int total = static_cast<int>(samples_i_.size());
@@ -341,8 +350,10 @@ void SdrGuiApp::render_plots()
     const float avail_h = ImGui::GetContentRegionAvail().y;
     const float wave_h = avail_h * 0.62f;
 
-    if (ImPlot::BeginPlot("Временная область (I/Q)", ImVec2(-1.0f, wave_h), ImPlotFlags_Crosshairs)) {
-        ImPlot::SetupAxes("Отсчет (n)", "Амплитуда", ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
+    if (ImPlot::BeginPlot(tr("Временная область (I/Q)", "Time Domain (I/Q)"),
+                          ImVec2(-1.0f, wave_h), ImPlotFlags_Crosshairs)) {
+        ImPlot::SetupAxes(tr("Отсчет (n)", "Sample (n)"), tr("Амплитуда", "Amplitude"),
+                          ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -400.0, 400.0, ImGuiCond_Once);
         if (count > 0) {
             if (show_i_) {
@@ -367,7 +378,8 @@ void SdrGuiApp::render_plots()
         ImPlot::EndPlot();
     }
 
-    if (ImPlot::BeginPlot("Фазовое созвездие (I vs Q)", ImVec2(-1.0f, -1.0f), ImPlotFlags_Equal)) {
+    if (ImPlot::BeginPlot(tr("Фазовое созвездие (I vs Q)", "Constellation (I vs Q)"),
+                          ImVec2(-1.0f, -1.0f), ImPlotFlags_Equal)) {
         ImPlot::SetupAxes("Real (I)", "Imag (Q)", ImPlotAxisFlags_None, ImPlotAxisFlags_None);
         ImPlot::SetupAxisLimits(ImAxis_X1, -400.0, 400.0, ImGuiCond_Once);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -400.0, 400.0, ImGuiCond_Once);

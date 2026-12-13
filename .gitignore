@@ -10,7 +10,7 @@
 # Precompiled Headers
 *.gch
 *.pch
-
+.gitignore
 # Linker files
 *.ilk
 

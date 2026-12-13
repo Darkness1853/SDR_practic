@@ -65,4 +65,5 @@ private:
     bool show_i_ = true;
     bool show_q_ = true;
     bool show_mag_ = false;
+    bool lang_en_ = false;
 };

@@ -1,3 +1,5 @@
+<p align="right"><b>Язык / Language:</b> Русский | <a href="README.en.md">English</a></p>
+
 # Практика 5 - Потоковая передача периодических импульсов между двумя Pluto SDR
 
 Удалось разделить передатчик ([tx_main.cpp](src/tx_main.cpp)) и приёмник ([rx_main.cpp](src/rx_main.cpp)) на два процесса для работы с двумя платами Adalm-Pluto SDR и настроить потоковую передачу периодических импульсов с записью в файл `pluto1.pcm`. Графики построены через [test_success.py](test/test_success.py).
