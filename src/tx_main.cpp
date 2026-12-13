@@ -20,7 +20,7 @@ static void handle_signal(int)
 int main(int argc, char *argv[])
 {
     if (argc < 2) {
-        std::cerr << "Использование: " << argv[0] << " <uri_устройства> [частота_TX_Гц]\n";
+        std::cerr << "Использование: " << argv[0] << " <uri_устройства> [--bpsk|--qpsk] [частота_TX_Гц]\n";
         return EXIT_FAILURE;
     }
 
@@ -29,7 +29,18 @@ int main(int argc, char *argv[])
 
     SdrConfig cfg;
     const std::string uri = argv[1];
-    const double freq_tx = (argc > 2) ? std::atof(argv[2]) : cfg.tx_freq;
+    double freq_tx = cfg.tx_freq;
+    ModulationMode mode = cfg.modulation;
+    for (int i = 2; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--bpsk") {
+            mode = ModulationMode::BPSK;
+        } else if (arg == "--qpsk") {
+            mode = ModulationMode::QPSK;
+        } else {
+            freq_tx = std::atof(arg.c_str());
+        }
+    }
 
     std::cout << "[TX] Инициализация устройства: " << uri << std::endl;
 
@@ -62,12 +73,13 @@ int main(int argc, char *argv[])
 
         std::vector<int16_t> rx_buf(2 * rx_mtu);
         std::vector<int16_t> tx_buf(2 * tx_mtu);
-        build_tx_burst(tx_buf, tx_mtu, cfg.tx_payload, cfg.pulse_i, cfg.sps);
+        build_tx_burst(tx_buf, tx_mtu, cfg.tx_payload, cfg.pulse_i, cfg.sps, mode);
 
         dev->activateStream(rx_stream, 0, 0, 0);
         dev->activateStream(tx_stream, 0, 0, 0);
 
-        std::cout << "[TX] TX: " << dev->getFrequency(SOAPY_SDR_TX, 0) / 1e6
+        std::cout << "[TX] Модуляция: " << (mode == ModulationMode::QPSK ? "QPSK" : "BPSK")
+                  << " | TX: " << dev->getFrequency(SOAPY_SDR_TX, 0) / 1e6
                   << " МГц | RX(clock): " << dev->getFrequency(SOAPY_SDR_RX, 0) / 1e6
                   << " МГц | Fs: " << cfg.sample_rate / 1e6
                   << " МГц | MTU TX/RX: " << tx_mtu << "/" << rx_mtu << std::endl;
