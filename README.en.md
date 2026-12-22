@@ -1,0 +1,285 @@
+<p align="right"><b>Language / Язык:</b> <a href="README.md">Русский</a> | English</p>
+
+<h1 align="center">𝐻𝒾 𝓉𝒽𝑒𝓇𝑒, 𝐼'𝓂 <a href="https://t.me/Cocosik1558" target="_blank">𝒫𝑒𝓉𝑒𝓇 𝒩𝑔𝓊𝑒𝓃</a> 
+<img src="https://github.com/blackcater/blackcater/raw/main/images/Hi.gif" height="32"/></h1>
+<h3 align="center">3rd Year Student at SibSUTIS | Faculty of Computer Science | Group IKS-433</h3>
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&pause=1000&width=435&center=true&lines=Software+Defined+Radio+(SDR);Adalm-Pluto+SDR+%26+GNU+Radio;We+are+making+the+future+better." alt="Typing SVG" />
+</p>
+
+<p align="center">
+  <img src="docs/images/practice.png" alt="SDR Practice" width="600">
+</p>
+
+# Educational / Industrial Practice - SDR (2026-2027)
+
+**Student:** Nguyen D. K. 
+**Group:** IKS-433  
+**University:** SibSUTIS (Siberian State University of Telecommunications and Information Sciences)  
+**Instructors:** Akhpashev R.V., Kalachikov A.A., Popovich I.A.  
+**Course Materials:** [Yonote Platform](https://sibsutis-rush.yonote.ru/share/bc7d3333-c679-4bb7-881a-9664c2e19313)
+
+---
+
+## Table of Contents
+
+- [Educational / Industrial Practice - SDR (2026-2027)](#educational--industrial-practice---sdr-2026-2027)
+  - [Table of Contents](#table-of-contents)
+  - [Project Structure](#project-structure)
+  - [Build and Run](#build-and-run)
+    - [1. Requirements and Dependencies](#1-requirements-and-dependencies)
+    - [2. Cloning and Submodules](#2-cloning-and-submodules)
+    - [3. Building Dependencies (lib/)](#3-building-dependencies-lib)
+    - [4. Building the Project](#4-building-the-project)
+    - [5. Finding Devices and Running](#5-finding-devices-and-running)
+    - [6. Visualizing Received Samples](#6-visualizing-received-samples)
+  - [Practice Works](#practice-works)
+  - [What Was Done](#what-was-done)
+    - [Weeks 6-7](#weeks-6-7)
+    - [Week 8](#week-8)
+  - [Result of WEEK-6-7](#result-of-week-6-7)
+  - [License](#license)
+  - [Glossary](#glossary)
+
+---
+
+## Project Structure
+
+```text
+SDR_practic/
+├── docs/
+├── gui/
+├── include/
+├── lib/
+├── src/
+├── test/
+├── CMakeLists.txt
+├── LICENSE
+├── build_libs.sh
+├── run.sh
+├── README.md
+└── README.en.md
+```
+
+* **`docs/`** - lab reports, documentation, and plots.
+* **`gui/`** - live signal analyzer built with Dear ImGui + ImPlot (`sdr_gui`).
+* **`include/`** - header files with configuration and module interfaces.
+* **`lib/`** - third-party libraries and submodules (`SoapySDR`, `SoapyPlutoSDR`, `libiio`, `libad9361-iio`).
+* **`src/`** - C++ source files (`tx_main.cpp`, `rx_main.cpp`, `sdr_device.cpp`, `tx_signal.cpp`).
+* **`test/`** - Python scripts for signal verification and plotting.
+* **`CMakeLists.txt`** - main CMake build configuration.
+* **`build_libs.sh`** - script that builds `lib/` dependencies into local `install/` directories.
+* **`run.sh`** - unified launcher for simultaneous TX and RX (`./run.sh <tx_uri> <rx_uri>`).
+
+---
+
+## Build and Run
+
+### 1. Requirements and Dependencies
+
+To build and run with **Adalm-Pluto SDR**, you need a C++ compiler (`g++`), CMake, USB/IIO libraries, SDL2/OpenGL for the GUI, and Python for offline plotting.
+
+Install system packages on Ubuntu / Debian:
+
+```bash
+sudo apt update
+sudo apt install -y build-essential cmake git \
+    libusb-1.0-0-dev libxml2-dev libbison-dev flex libcdk5-dev \
+    libavahi-common-dev libavahi-client-dev libaio-dev \
+    libsdl2-dev libgl-dev \
+    python3-numpy python3-matplotlib python3-tk
+```
+
+Why Linux is used: Windows installs its own drivers for PlutoSDR, which prevents `libusb` from claiming the USB interface cleanly, especially when two PlutoSDR devices are connected at the same time.
+
+---
+
+### 2. Cloning and Submodules
+
+Initialize all submodules (`lib/` and `gui/third_party/` - `imgui`, `implot`):
+
+```bash
+git clone --recursive <YOUR_REPO_URL>
+
+# Or if already cloned without --recursive:
+git submodule update --init --recursive
+```
+
+`./build_libs.sh` also runs `git submodule update --init --recursive` automatically if submodules are missing.
+
+---
+
+### 3. Building Dependencies (lib/)
+
+Build all 4 SDR libraries into local `install/` directories:
+
+```bash
+./build_libs.sh
+```
+
+---
+
+### 4. Building the Project
+
+Build `main_tx`, `main_rx`, and `sdr_gui`:
+
+```bash
+mkdir -p build
+cd build
+cmake ..
+make -j$(nproc)
+cd ..
+```
+
+---
+
+### 5. Finding Devices and Running
+
+List connected Adalm-Pluto devices:
+
+```bash
+SoapySDRUtil --find="driver=plutosdr"
+# or
+iio_info -s
+```
+
+Run transmitter and receiver together via [run.sh](run.sh), passing both device addresses (IP or USB URI):
+
+```bash
+./run.sh 192.168.2.1 192.168.3.1
+# or over USB:
+./run.sh 3.2.5 6.2.5
+```
+
+---
+
+### 6. Visualizing Received Samples
+
+Received samples are saved to binary file `pluto1.pcm` (**CS16** format - interleaved 16-bit signed integers `Real (I)` and `Imag (Q)`).
+
+You can inspect the signal with the ImGui analyzer (`sdr_gui`) or the Python script [test/test_success.py](test/test_success.py):
+
+```bash
+./build/sdr_gui pluto1.pcm
+# or with Python:
+python3 test/test_success.py
+```
+
+---
+
+## Practice Works
+
+| # | Practice Work | Report | Status |
+|:-:|---------------|:------:|:------:|
+| **1** | Adalm-Pluto SDR Architecture. GNU Radio. Building a Radio Receiver | [practice_1](docs/practice_1) | **Done** |
+| **2** | GNU Radio. Spectrum Analysis and Wi-Fi Traffic | [practice_2](docs/practice_2) | **Done** |
+| **3** | SoapySDR and libiio Basics. Device Initialization and IQ Buffer Reading | [practice_3_4](docs/practice_3_4) | **Done** |
+| **4** | IQ Buffer Streaming and Visualization | [practice_3_4](docs/practice_3_4) | **Done** |
+| **5** | Two-SDR Sample Transmission and Reception (`TX -> RX`) | [practice_5](docs/practice_5) | **Done** |
+| **6-7** | Architecture Refactoring, BPSK, Convolution, and ImGui Live Analyzer | [practice_6_7](docs/practice_6_7) | **Done** |
+| **8** | Transmitter (`BPSK / QPSK`, upsampling, convolution) and RX Start | [src/tx_signal.cpp](src/tx_signal.cpp) | **TX done (RX in progress)** |
+
+---
+
+## What Was Done
+
+### Weeks 6-7
+- Worked with **Adalm-Pluto SDR** in **GNU Radio** (WFM receiver, 2.4 GHz Wi-Fi spectrum analysis).
+- Migrated from C to C++17 and integrated **SoapySDR** / **libiio** with hardware timestamps (`timestamp_every=1920`).
+- Split transmitter and receiver for simultaneous two-PlutoSDR operation (`TX -> RX`) with streaming IQ recording.
+- Extracted the DSP module [src/tx_signal.cpp](src/tx_signal.cpp): bit generator, **BPSK** modulation, upsampling (`sps = 10`), and linear convolution.
+- Built a live GUI analyzer using **Dear ImGui + ImPlot** ([gui/sdr_gui.cpp](gui/sdr_gui.cpp)) displaying real-time `I/Q` waveforms and constellation plots.
+
+### Week 8
+- Added **QPSK** modulation and **`BPSK / QPSK`** mode switching (`--bpsk` / `--qpsk` in [src/tx_main.cpp](src/tx_main.cpp), configured in [include/sdr_config.hpp](include/sdr_config.hpp)).
+- Unified the bit mapping (`1 -> +A`, `0 -> -A`) and completed the transmitter chain: `bits -> BPSK/QPSK -> upsampling -> convolution -> TX`.
+- Next step (in progress): receiver DSP pipeline (matched filter, frequency and symbol synchronization, demodulation).
+
+---
+
+## Result of WEEK-6-7
+
+- Established stable BPSK burst transmission between two Adalm-Pluto SDRs using [run.sh](run.sh) (`rx+gui`, then `tx`).
+- Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
+
+<p align="center">
+  <img src="docs/images/practice_6_1.png" alt="Waveform" width="600">
+</p>
+
+Sample bursts are transmitted periodically.
+
+<p align="center">
+  <img src="docs/images/practice_6_2.png" alt="Constellation" width="600">
+</p>
+
+Without synchronization yet, I and Q drift and rotate on the constellation plane.
+
+---
+
+## License
+
+This project's own code is licensed under the [MIT License](LICENSE). Third-party libraries in `lib/` and `gui/third_party/` remain under their respective licenses (`LGPL-2.1`, `BSL-1.0`, `MIT`).
+
+---
+
+## Glossary
+
+<details><summary><b>SDR (Software-Defined Radio)</b></summary>
+
+An architecture where signal processing (modulation, filtering, demodulation) runs in software on the host computer, while hardware (Adalm-Pluto) handles RF up/down-conversion and ADC/DAC sampling. Device control and streaming are implemented via SoapySDR on top of libiio and SoapyPlutoSDR.
+
+</details>
+
+<details><summary><b>IQ Samples (Quadrature Components and CS16)</b></summary>
+
+Representation of a complex baseband signal as two orthogonal channels: In-phase (I) and Quadrature (Q). This preserves both amplitude and phase. In this project, each (I, Q) pair is stored and transferred as two consecutive signed 16-bit integers.
+
+</details>
+
+<details><summary><b>Bit Generator</b></summary>
+
+The first stage of the transmitter that produces a stream of zeros and ones. It takes a text payload string, splits each character into 8 individual bits (MSB first), and repeats it to fill the required burst length.
+
+</details>
+
+<details><summary><b>BPSK (Binary Phase-Shift Keying)</b></summary>
+
+Binary phase modulation where 1 symbol carries 1 bit using a 180-degree phase shift. Each bit maps along the I axis only (positive amplitude for 1, negative for 0), while Q stays zero.
+
+</details>
+
+<details><summary><b>QPSK (Quadrature Phase-Shift Keying)</b></summary>
+
+Quadrature phase modulation where 1 symbol carries 2 bits, doubling the bit rate compared to BPSK at the same symbol rate. Bits are taken in pairs: the first sets the sign of I and the second sets the sign of Q, forming four constellation points.
+
+</details>
+
+<details><summary><b>Upsampling</b></summary>
+
+Increasing the sample rate per symbol before pulse shaping. Each complex symbol is placed every 10 positions with 9 zero samples inserted in between, preparing the stream for pulse shaping.
+
+</details>
+
+<details><summary><b>Linear Convolution (Pulse-Shaping Filter)</b></summary>
+
+An operation that shapes each symbol into a smooth pulse. The zero-padded sequence is convolved with a rectangular window of 10 ones, turning each impulse into a flat 10-sample rectangular pulse for clean DAC transmission.
+
+</details>
+
+<details><summary><b>MTU and Buffering (TX/RX Streams)</b></summary>
+
+MTU is the maximum sample block size transferred per driver call. Both TX and RX operate in MTU-sized blocks: the transmitter pre-builds a burst buffer of length MTU, while the receiver reads incoming blocks in a loop and forwards them to the GUI or writes them to disk.
+
+</details>
+
+<details><summary><b>Hardware Timestamping</b></summary>
+
+A mechanism for scheduling transmission relative to the PlutoSDR's internal hardware clock. The transmitter reads the RX stream timestamp and schedules each TX burst a few milliseconds in the future, also embedding the timestamp into the packet header.
+
+</details>
+
+<details><summary><b>Constellation and Synchronization</b></summary>
+
+An I/Q scatter plot used to evaluate modulation and reception quality. Ideally BPSK forms 2 points and QPSK forms 4 points. Because two separate PlutoSDR boards have slightly different crystal oscillators, the constellation continuously rotates until frequency and symbol synchronization are applied on the receiver.
+
+</details>

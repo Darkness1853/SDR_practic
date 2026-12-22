@@ -15,6 +15,7 @@ std::vector<std::complex<int16_t>> convolve_upsampled(
     const std::vector<std::complex<int16_t>> &symbols,
     size_t sps,
     const std::vector<int16_t> &kernel);
+
 void build_tx_burst(
     std::vector<int16_t> &out_buf,
     size_t mtu,

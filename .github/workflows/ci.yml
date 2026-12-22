@@ -54,7 +54,7 @@ jobs:
           python3 - <<'EOF'
           import os, re, sys
 
-          files = ["README.md", "docs/README.md"]
+          files = ["README.md", "README.en.md", "docs/README.md"]
           for root, _, names in os.walk("docs"):
               if root.count(os.sep) == 1:
                   for n in names:

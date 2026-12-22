@@ -68,4 +68,5 @@ private:
     bool show_q_ = true;
     bool show_mag_ = false;
     bool tx_qpsk_ = true;
+    bool lang_en_ = false;
 };
