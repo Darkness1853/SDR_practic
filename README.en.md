@@ -35,9 +35,8 @@
     - [6. Visualizing Received Samples](#6-visualizing-received-samples)
   - [Practice Works](#practice-works)
   - [What Was Done](#what-was-done)
-    - [Weeks 6-7](#weeks-6-7)
-    - [Week 8](#week-8)
-  - [Result of WEEK-6-7](#result-of-week-6-7)
+    - [Week 9](#week-9)
+  - [Result of WEEK-9](#result-of-week-9)
   - [License](#license)
   - [Glossary](#glossary)
 
@@ -177,42 +176,28 @@ python3 test/test_success.py
 | **4** | IQ Buffer Streaming and Visualization | [practice_3_4](docs/practice_3_4) | **Done** |
 | **5** | Two-SDR Sample Transmission and Reception (`TX -> RX`) | [practice_5](docs/practice_5) | **Done** |
 | **6-7** | Architecture Refactoring, BPSK, Convolution, and ImGui Live Analyzer | [practice_6_7](docs/practice_6_7) | **Done** |
-| **8** | Transmitter (`BPSK / QPSK`, upsampling, convolution) and RX Start | [src/tx_signal.cpp](src/tx_signal.cpp) | **TX done (RX in progress)** |
+| **8** | Transmitter (`BPSK / QPSK`, upsampling, convolution) and GUI Updates | [practice_8](docs/practice_8) | **Done** |
+| **9** | Receiver: Matched Filter, Symbol Selection, and Eye Diagram | [practice_9](docs/practice_9) | **Done** |
 
 ---
 
 ## What Was Done
 
-### Weeks 6-7
-- Worked with **Adalm-Pluto SDR** in **GNU Radio** (WFM receiver, 2.4 GHz Wi-Fi spectrum analysis).
-- Migrated from C to C++17 and integrated **SoapySDR** / **libiio** with hardware timestamps (`timestamp_every=1920`).
-- Split transmitter and receiver for simultaneous two-PlutoSDR operation (`TX -> RX`) with streaming IQ recording.
-- Extracted the DSP module [src/tx_signal.cpp](src/tx_signal.cpp): bit generator, **BPSK** modulation, upsampling (`sps = 10`), and linear convolution.
-- Built a live GUI analyzer using **Dear ImGui + ImPlot** ([gui/sdr_gui.cpp](gui/sdr_gui.cpp)) displaying real-time `I/Q` waveforms and constellation plots.
-
-### Week 8
-- Added **QPSK** modulation and **`BPSK / QPSK`** mode switching (`--bpsk` / `--qpsk` in [src/tx_main.cpp](src/tx_main.cpp), configured in [include/sdr_config.hpp](include/sdr_config.hpp)).
-- Unified the bit mapping (`1 -> +A`, `0 -> -A`) and completed the transmitter chain: `bits -> BPSK/QPSK -> upsampling -> convolution -> TX`.
-- Next step (in progress): receiver DSP pipeline (matched filter, frequency and symbol synchronization, demodulation).
+### Week 9
+- Added the receiver DSP module ([src/rx_dsp.cpp](src/rx_dsp.cpp)): 10-tap rectangular matched filter, symbol sample selection (`offset 0..9`), and `Auto Offset` by max energy in the visible window.
+- Added matched filter toggle, symbol marker overlays on the `I/Q` plot, a `1:1` constellation, a separate Eye Diagram plot, live RX gain slider, and `QPSK / BPSK` button in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
+- Next step: symbol timing synchronization (Mueller-Muller / Gardner) and carrier frequency recovery (Costas loop).
 
 ---
 
-## Result of WEEK-6-7
+## Result of WEEK-9
 
-- Established stable BPSK burst transmission between two Adalm-Pluto SDRs using [run.sh](run.sh) (`rx+gui`, then `tx`).
+- Configured matched filtering and symbol sample selection on recorded `pluto1.pcm` inside the `sdr_gui` analyzer.
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 
 <p align="center">
-  <img src="docs/images/practice_6_1.png" alt="Waveform" width="600">
+  <img src="docs/images/practice_9_1.png" alt="Week 9 Result" width="700">
 </p>
-
-Sample bursts are transmitted periodically.
-
-<p align="center">
-  <img src="docs/images/practice_6_2.png" alt="Constellation" width="600">
-</p>
-
-Without synchronization yet, I and Q drift and rotate on the constellation plane.
 
 ---
 

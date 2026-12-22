@@ -73,6 +73,7 @@ if(SDL2_FOUND AND OpenGL_FOUND)
         gui/main_gui.cpp
         gui/sdr_gui.cpp
         src/sdr_device.cpp
+        src/rx_dsp.cpp
     )
     target_include_directories(sdr_gui PRIVATE gui include ${SOAPY_SDR_ROOT}/include ${SDL2_INCLUDE_DIRS})
     target_link_directories(sdr_gui PRIVATE

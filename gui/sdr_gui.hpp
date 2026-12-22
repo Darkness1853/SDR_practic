@@ -33,6 +33,7 @@ private:
     void rx_worker(std::string uri, double rx_freq_hz);
     void sync_live_snapshot();
     void update_stats();
+    void update_rx_dsp();
     void render_sidebar();
     void render_plots();
 
@@ -60,6 +61,12 @@ private:
     std::vector<float> samples_q_;
     std::vector<float> samples_mag_;
     std::vector<float> sample_idx_;
+    std::vector<float> mf_i_;
+    std::vector<float> mf_q_;
+    std::vector<float> mf_mag_;
+    std::vector<float> sym_i_;
+    std::vector<float> sym_q_;
+    std::vector<float> sym_idx_;
     SignalStats stats_{};
 
     int view_offset_ = 0;
@@ -67,6 +74,9 @@ private:
     bool show_i_ = true;
     bool show_q_ = true;
     bool show_mag_ = false;
+    bool use_mf_ = true;
+    bool show_symbols_ = true;
+    int symbol_offset_ = 0;
     bool tx_qpsk_ = true;
     bool lang_en_ = false;
 };

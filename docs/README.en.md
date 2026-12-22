@@ -10,6 +10,8 @@
   - [Practices 3-4 - Programmatic Control via SoapySDR and IQ Sample Reading](#practices-3-4---programmatic-control-via-soapysdr-and-iq-sample-reading)
   - [Practice 5 - Streaming Periodic Pulses Between Two Pluto SDRs](#practice-5---streaming-periodic-pulses-between-two-pluto-sdrs)
   - [Practices 6-7 - Architecture Refactoring, Digital Modulation, Convolution, and ImGui Live Analyzer](#practices-6-7---architecture-refactoring-digital-modulation-convolution-and-imgui-live-analyzer)
+  - [Practice 8 - Transmitter (BPSK/QPSK, Upsampling, Convolution) and GUI Updates](#practice-8---transmitter-bpskqpsk-upsampling-convolution-and-gui-updates)
+  - [Practice 9 - Matched Filter, Symbol Selection, and Eye Diagram](#practice-9---matched-filter-symbol-selection-and-eye-diagram)
 
 ---
 
@@ -112,6 +114,35 @@ Split the project into clean modules (`include/`, `src/`, `gui/`), implemented d
 </p>
 <p align="center">
   <img src="images/practice_6_2.png" alt="Constellation" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 8 - Transmitter (BPSK/QPSK, Upsampling, Convolution) and GUI Updates
+
+<details><summary>Task Details</summary>
+
+Added QPSK modulation and live `BPSK / QPSK` switching to the transmitter ([tx_signal.cpp](../src/tx_signal.cpp), [tx_main.cpp](../src/tx_main.cpp)), added an RX gain slider and `RU / EN` toggle in [sdr_gui.cpp](../gui/sdr_gui.cpp), and fixed running across mixed PlutoSDR firmwares.
+
+</details>
+
+---
+
+### Practice 9 - Matched Filter, Symbol Selection, and Eye Diagram
+
+<details><summary>Task Details</summary>
+
+Added the receiver DSP module ([rx_dsp.cpp](../src/rx_dsp.cpp)) and integrated it into [sdr_gui.cpp](../gui/sdr_gui.cpp) to filter incoming IQ streams, select symbol sampling offsets, and display an Eye Diagram.
+
+- **Added functionality:**
+  - Matched filter - convolves the received `I/Q` stream with a 10-sample rectangular window, suppressing noise and highlighting symbol peaks.
+  - Symbol sample selection - picks every 10th sample (`offset 0..9`) with `Auto Offset` by max energy in the visible window.
+  - GUI visualization and controls - matched filter toggle, symbol marker overlays, `1:1` constellation, Eye Diagram plot, live RX gain slider, and `QPSK / BPSK` switcher.
+
+<p align="center">
+  <img src="images/practice_9_1.png" alt="Week 9 Result" width="600">
 </p>
 
 </details>
