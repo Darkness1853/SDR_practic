@@ -118,3 +118,78 @@ size_t find_best_symbol_offset(
     }
     return best_offset;
 }
+
+void gardner_symbol_sync(
+    const std::vector<float> &mf_i,
+    const std::vector<float> &mf_q,
+    size_t sps,
+    TimingSyncResult &out,
+    float bn_ts,
+    float zeta,
+    size_t start_offset)
+{
+    out.sym_i.clear();
+    out.sym_q.clear();
+    out.sym_idx.clear();
+    out.ted_error.clear();
+    out.timing_offset.clear();
+
+    const size_t n = std::min(mf_i.size(), mf_q.size());
+    if (n <= sps || sps < 2) {
+        return;
+    }
+
+    double sum_sq = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double iv = static_cast<double>(mf_i[i]);
+        const double qv = static_cast<double>(mf_q[i]);
+        sum_sq += iv * iv + qv * qv;
+    }
+    const double rms = std::sqrt(sum_sq / static_cast<double>(n));
+    const double norm = (rms > 1e-6) ? (1.0 / rms) : 1.0;
+
+    const double d_sps = static_cast<double>(sps);
+    const double d_zeta = static_cast<double>(zeta);
+    const double theta = (static_cast<double>(bn_ts) / d_sps) / (d_zeta + 1.0 / (4.0 * d_zeta));
+    const double denom = 1.0 + 2.0 * d_zeta * theta + theta * theta;
+    const double kp = 1.0;
+    const double k1 = (-4.0 * d_zeta * theta) / (denom * kp);
+    const double k2 = (-4.0 * theta * theta) / (denom * kp);
+
+    double p1 = 0.0;
+    double p2 = static_cast<double>(start_offset % sps) / d_sps;
+    const size_t half_sps = sps / 2;
+
+    for (size_t base = 0; base + sps < n; base += sps) {
+        size_t off = static_cast<size_t>(std::llround(p2 * d_sps)) % sps;
+        size_t idx_prev = base + off;
+        size_t idx_mid = idx_prev + half_sps;
+        size_t idx_curr = idx_prev + sps;
+        if (idx_curr >= n) {
+            break;
+        }
+
+        const double i_prev = static_cast<double>(mf_i[idx_prev]) * norm;
+        const double q_prev = static_cast<double>(mf_q[idx_prev]) * norm;
+        const double i_mid = static_cast<double>(mf_i[idx_mid]) * norm;
+        const double q_mid = static_cast<double>(mf_q[idx_mid]) * norm;
+        const double i_curr = static_cast<double>(mf_i[idx_curr]) * norm;
+        const double q_curr = static_cast<double>(mf_q[idx_curr]) * norm;
+
+        const double e = (i_curr - i_prev) * i_mid + (q_curr - q_prev) * q_mid;
+        p1 = e * k1;
+        p2 = p2 + p1 + e * k2;
+        while (p2 >= 1.0) {
+            p2 -= 1.0;
+        }
+        while (p2 < 0.0) {
+            p2 += 1.0;
+        }
+
+        out.sym_i.push_back(mf_i[idx_curr]);
+        out.sym_q.push_back(mf_q[idx_curr]);
+        out.sym_idx.push_back(static_cast<float>(idx_curr));
+        out.ted_error.push_back(static_cast<float>(e));
+        out.timing_offset.push_back(static_cast<float>(p2 * d_sps));
+    }
+}

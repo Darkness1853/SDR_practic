@@ -13,6 +13,7 @@
   - [Practice 8 - Transmitter (BPSK/QPSK, Upsampling, Convolution) and GUI Updates](#practice-8---transmitter-bpskqpsk-upsampling-convolution-and-gui-updates)
   - [Practice 9 - Matched Filter, Symbol Selection, and Eye Diagram](#practice-9---matched-filter-symbol-selection-and-eye-diagram)
   - [Practice 10 - Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto](#practice-10---symbol-sample-visualization-and-imgui-enhancements-for-adalm-pluto)
+  - [Practice 11 - Receiver: Symbol Timing Synchronization (Gardner TED)](#practice-11---receiver-symbol-timing-synchronization-gardner-ted)
 
 ---
 
@@ -163,6 +164,24 @@ Extended the receiver DSP module ([rx_dsp.cpp](../src/rx_dsp.cpp)) and the ImGui
 
 <p align="center">
   <img src="images/practice_10_1.png" alt="Week 10 Result" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 11 - Receiver: Symbol Timing Synchronization (Gardner TED)
+
+<details><summary>Task Details</summary>
+
+Implemented symbol timing synchronization based on the Gardner Timing Error Detector (TED) in [rx_dsp.cpp](../src/rx_dsp.cpp) and plotted timing offset convergence in [sdr_gui.cpp](../gui/sdr_gui.cpp).
+
+- **Added functionality:**
+  - Gardner loop - computes timing error from three samples per symbol, filters it with a PI loop filter (`K1`, `K2`, bandwidth `Bn * Ts`), and tracks fractional offset `p2`.
+  - GUI visualization - `Gardner Timing Sync` toggle, `Bn * Ts` slider, and `p2 * sps` convergence plot.
+
+<p align="center">
+  <img src="images/practice_11_1.png" alt="Week 11 Result" width="600">
 </p>
 
 </details>

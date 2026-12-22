@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rx_dsp.hpp"
 #include "sdr_config.hpp"
 
 #include <atomic>
@@ -68,6 +69,7 @@ private:
     std::vector<float> sym_q_;
     std::vector<float> sym_idx_;
     std::vector<float> offset_energies_;
+    TimingSyncResult timing_sync_;
     SignalStats stats_{};
 
     char source_buf_[256] = {};
@@ -78,6 +80,8 @@ private:
     bool show_mag_ = false;
     bool use_mf_ = true;
     bool show_symbols_ = true;
+    bool use_gardner_ = true;
+    float gardner_bn_ts_ = 0.01f;
     bool auto_offset_ = false;
     bool eye_use_q_ = false;
     bool refit_axes_ = true;

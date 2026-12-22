@@ -331,7 +331,15 @@ void SdrGuiApp::update_rx_dsp()
 
     const auto &src_i = use_mf_ ? mf_i_ : samples_i_;
     const auto &src_q = use_mf_ ? mf_q_ : samples_q_;
-    sample_symbols(src_i, src_q, cfg_.sps, static_cast<size_t>(symbol_offset_), sym_i_, sym_q_, sym_idx_);
+    if (use_gardner_) {
+        gardner_symbol_sync(src_i, src_q, cfg_.sps, timing_sync_, gardner_bn_ts_, 0.707f,
+                            static_cast<size_t>(symbol_offset_));
+        sym_i_ = timing_sync_.sym_i;
+        sym_q_ = timing_sync_.sym_q;
+        sym_idx_ = timing_sync_.sym_idx;
+    } else {
+        sample_symbols(src_i, src_q, cfg_.sps, static_cast<size_t>(symbol_offset_), sym_i_, sym_q_, sym_idx_);
+    }
 }
 
 void SdrGuiApp::render_sidebar()
@@ -428,19 +436,28 @@ void SdrGuiApp::render_sidebar()
         dsp_dirty = true;
     }
     ImGui::Checkbox(tr("Символьные отсчеты", "Symbol Samples"), &show_symbols_);
-    if (ImGui::Checkbox(tr("Авто-трекинг сдвига", "Auto-track Offset"), &auto_offset_)) {
+    if (ImGui::Checkbox(tr("Синхр. Гарднера (TED)", "Gardner Timing Sync"), &use_gardner_)) {
         dsp_dirty = true;
     }
-    const int max_off = (cfg_.sps > 1) ? static_cast<int>(cfg_.sps - 1) : 0;
-    if (ImGui::SliderInt(tr("Сдвиг", "Offset"), &symbol_offset_, 0, max_off)) {
-        auto_offset_ = false;
-        dsp_dirty = true;
-    }
-    if (ImGui::Button(tr("Авто-сдвиг (по макс. энергии)", "Auto Offset (Max Energy)"), ImVec2(-1.0f, 0.0f))) {
-        const size_t win_off = (view_offset_ > 0) ? static_cast<size_t>(view_offset_) : 0;
-        const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
-        symbol_offset_ = static_cast<int>(find_best_symbol_offset(mf_i_, mf_q_, cfg_.sps, win_off, win_len));
-        dsp_dirty = true;
+    if (use_gardner_) {
+        if (ImGui::SliderFloat("Bn * Ts", &gardner_bn_ts_, 0.002f, 0.050f, "%.3f")) {
+            dsp_dirty = true;
+        }
+    } else {
+        if (ImGui::Checkbox(tr("Авто-трекинг сдвига", "Auto-track Offset"), &auto_offset_)) {
+            dsp_dirty = true;
+        }
+        const int max_off = (cfg_.sps > 1) ? static_cast<int>(cfg_.sps - 1) : 0;
+        if (ImGui::SliderInt(tr("Сдвиг", "Offset"), &symbol_offset_, 0, max_off)) {
+            auto_offset_ = false;
+            dsp_dirty = true;
+        }
+        if (ImGui::Button(tr("Авто-сдвиг (по макс. энергии)", "Auto Offset (Max Energy)"), ImVec2(-1.0f, 0.0f))) {
+            const size_t win_off = (view_offset_ > 0) ? static_cast<size_t>(view_offset_) : 0;
+            const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
+            symbol_offset_ = static_cast<int>(find_best_symbol_offset(mf_i_, mf_q_, cfg_.sps, win_off, win_len));
+            dsp_dirty = true;
+        }
     }
     if (ImGui::Button(eye_use_q_ ? tr("Глазковая: канал Q", "Eye Channel: Q")
                                  : tr("Глазковая: канал I", "Eye Channel: I"),
@@ -514,10 +531,11 @@ void SdrGuiApp::render_plots()
                 spec_m.LineWeight = 1.2f;
                 ImPlot::PlotLine("|z|", &sample_idx_[offset], &plot_mag[offset], count, spec_m);
             }
-            if (show_symbols_ && !sym_idx_.empty() && cfg_.sps > 0) {
-                const size_t s_start = static_cast<size_t>(offset) / cfg_.sps;
-                const size_t s_end = std::min(sym_idx_.size(),
-                    (static_cast<size_t>(offset + count) + cfg_.sps - 1) / cfg_.sps);
+            if (show_symbols_ && !sym_idx_.empty()) {
+                auto it_start = std::lower_bound(sym_idx_.begin(), sym_idx_.end(), static_cast<float>(offset));
+                auto it_end = std::upper_bound(it_start, sym_idx_.end(), static_cast<float>(offset + count - 1));
+                const size_t s_start = static_cast<size_t>(it_start - sym_idx_.begin());
+                const size_t s_end = static_cast<size_t>(it_end - sym_idx_.begin());
                 if (s_end > s_start) {
                     const int s_count = static_cast<int>(s_end - s_start);
                     if (show_i_) {
@@ -558,10 +576,11 @@ void SdrGuiApp::render_plots()
             spec_iq.MarkerSize = show_symbols_ ? 3.2f : 2.0f;
             spec_iq.MarkerFillColor = ImVec4(0.35f, 0.85f, 0.65f, 0.75f);
             spec_iq.MarkerLineColor = ImVec4(0.35f, 0.85f, 0.65f, 0.75f);
-            if (show_symbols_ && !sym_i_.empty() && cfg_.sps > 0) {
-                const size_t s_start = static_cast<size_t>(offset) / cfg_.sps;
-                const size_t s_end = std::min(sym_i_.size(),
-                    (static_cast<size_t>(offset + count) + cfg_.sps - 1) / cfg_.sps);
+            if (show_symbols_ && !sym_i_.empty() && !sym_idx_.empty()) {
+                auto it_start = std::lower_bound(sym_idx_.begin(), sym_idx_.end(), static_cast<float>(offset));
+                auto it_end = std::upper_bound(it_start, sym_idx_.end(), static_cast<float>(offset + count - 1));
+                const size_t s_start = static_cast<size_t>(it_start - sym_idx_.begin());
+                const size_t s_end = static_cast<size_t>(it_end - sym_idx_.begin());
                 if (s_end > s_start) {
                     const int s_count = std::min(static_cast<int>(s_end - s_start), 20000);
                     ImPlot::PlotScatter("IQ", &sym_i_[s_start], &sym_q_[s_start], s_count, spec_iq);
@@ -621,28 +640,56 @@ void SdrGuiApp::render_plots()
 
     ImGui::SameLine();
 
-    if (ImPlot::BeginPlot(tr("Энергия по сдвигу", "Offset Energy"), ImVec2(-1.0f, const_size))) {
-        ImPlot::SetupAxes(tr("Сдвиг", "Offset"), tr("Энергия", "Energy"),
-                          ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
-        if (!offset_energies_.empty()) {
-            const int n_off = static_cast<int>(offset_energies_.size());
-            std::vector<double> xs(static_cast<size_t>(n_off));
-            std::vector<double> ys(static_cast<size_t>(n_off));
-            for (int k = 0; k < n_off; ++k) {
-                xs[static_cast<size_t>(k)] = static_cast<double>(k);
-                ys[static_cast<size_t>(k)] = static_cast<double>(offset_energies_[static_cast<size_t>(k)]);
+    if (use_gardner_) {
+        if (ImPlot::BeginPlot(tr("Синхронизация Гарднера (p2 * sps)", "Gardner Timing Offset (p2 * sps)"),
+                              ImVec2(-1.0f, const_size))) {
+            ImPlot::SetupAxes(tr("Символ", "Symbol"), tr("Сдвиг (отсчет)", "Offset (sample)"),
+                              ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0, static_cast<double>(cfg_.sps), ImGuiCond_Always);
+            if (!timing_sync_.timing_offset.empty() && !sym_idx_.empty()) {
+                auto it_start = std::lower_bound(sym_idx_.begin(), sym_idx_.end(), static_cast<float>(offset));
+                auto it_end = std::upper_bound(it_start, sym_idx_.end(), static_cast<float>(offset + count - 1));
+                const size_t s_start = static_cast<size_t>(it_start - sym_idx_.begin());
+                const size_t s_end = static_cast<size_t>(it_end - sym_idx_.begin());
+                if (s_end > s_start) {
+                    const int s_count = static_cast<int>(s_end - s_start);
+                    std::vector<float> sx(static_cast<size_t>(s_count));
+                    for (int k = 0; k < s_count; ++k) {
+                        sx[static_cast<size_t>(k)] = static_cast<float>(s_start + static_cast<size_t>(k));
+                    }
+                    ImPlotSpec spec_off;
+                    spec_off.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
+                    spec_off.LineWeight = 1.6f;
+                    ImPlot::PlotLine(tr("Сдвиг (TED)", "Offset (TED)"),
+                                     sx.data(), &timing_sync_.timing_offset[s_start], s_count, spec_off);
+                }
             }
-            ImPlotSpec spec_bar;
-            spec_bar.FillColor = ImVec4(0.30f, 0.72f, 0.95f, 0.80f);
-            ImPlot::PlotBars(tr("Энергия", "Energy"), xs.data(), ys.data(), n_off, 0.65, spec_bar);
-
-            const double cur_x = static_cast<double>(symbol_offset_);
-            ImPlotSpec spec_sel;
-            spec_sel.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
-            spec_sel.LineWeight = 2.0f;
-            ImPlot::PlotInfLines(tr("Выбран", "Selected"), &cur_x, 1, spec_sel);
+            ImPlot::EndPlot();
         }
-        ImPlot::EndPlot();
+    } else {
+        if (ImPlot::BeginPlot(tr("Энергия по сдвигу", "Offset Energy"), ImVec2(-1.0f, const_size))) {
+            ImPlot::SetupAxes(tr("Сдвиг", "Offset"), tr("Энергия", "Energy"),
+                              ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
+            if (!offset_energies_.empty()) {
+                const int n_off = static_cast<int>(offset_energies_.size());
+                std::vector<double> xs(static_cast<size_t>(n_off));
+                std::vector<double> ys(static_cast<size_t>(n_off));
+                for (int k = 0; k < n_off; ++k) {
+                    xs[static_cast<size_t>(k)] = static_cast<double>(k);
+                    ys[static_cast<size_t>(k)] = static_cast<double>(offset_energies_[static_cast<size_t>(k)]);
+                }
+                ImPlotSpec spec_bar;
+                spec_bar.FillColor = ImVec4(0.30f, 0.72f, 0.95f, 0.80f);
+                ImPlot::PlotBars(tr("Энергия", "Energy"), xs.data(), ys.data(), n_off, 0.65, spec_bar);
+
+                const double cur_x = static_cast<double>(symbol_offset_);
+                ImPlotSpec spec_sel;
+                spec_sel.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
+                spec_sel.LineWeight = 2.0f;
+                ImPlot::PlotInfLines(tr("Выбран", "Selected"), &cur_x, 1, spec_sel);
+            }
+            ImPlot::EndPlot();
+        }
     }
     refit_axes_ = false;
 

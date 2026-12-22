@@ -37,7 +37,8 @@
   - [What Was Done](#what-was-done)
     - [Week 9](#week-9)
     - [Week 10](#week-10)
-  - [Result of WEEK-10](#result-of-week-10)
+    - [Week 11](#week-11)
+  - [Result of WEEK-11](#result-of-week-11)
   - [License](#license)
   - [Glossary](#glossary)
 
@@ -180,6 +181,7 @@ python3 test/test_success.py
 | **8** | Transmitter (`BPSK / QPSK`, upsampling, convolution) and GUI Updates | [practice_8](docs/practice_8) | **Done** |
 | **9** | Receiver: Matched Filter, Symbol Selection, and Eye Diagram | [practice_9](docs/practice_9) | **Done** |
 | **10** | Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto | [practice_10](docs/practice_10) | **Done** |
+| **11** | Receiver: Symbol Timing Synchronization (Gardner TED) | [practice_11](docs/practice_11) | **Done** |
 
 ---
 
@@ -192,16 +194,20 @@ python3 test/test_success.py
 ### Week 10
 - Added offset energy profiling across `0..9` (`compute_offset_energies` in [src/rx_dsp.cpp](src/rx_dsp.cpp)), an Offset Energy bar chart, and `Auto-track Offset` mode in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
 - Added `Q` channel symbol markers, `I / Q` channel switch for the Eye Diagram, axis auto-fit, in-GUI `.pcm` / URI source switching, and full `RU / EN` localization of live controls.
-- Next step: symbol timing synchronization (Mueller-Muller / Gardner) and carrier frequency recovery (Costas loop).
+
+### Week 11
+- Implemented Gardner symbol timing recovery (`gardner_symbol_sync` in [src/rx_dsp.cpp](src/rx_dsp.cpp)) with a PI loop filter (`K1`, `K2`, bandwidth `Bn * Ts`).
+- Added the `Gardner Timing Sync` toggle, `Bn * Ts` slider, and `Gardner Timing Offset (p2 * sps)` convergence plot in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
+- Next step: carrier frequency synchronization (Costas loop) and end-to-end transmission.
 
 ---
 
-## Result of WEEK-10
+## Result of WEEK-11
 
-- The `sdr_gui` analyzer displays time-domain `I/Q` waveforms with dual-channel symbol markers, `1:1` constellation, `I / Q` eye diagram, and the offset energy profile.
+- The `sdr_gui` analyzer tracks the symbol sampling instant using the Gardner TED loop and visualizes offset convergence.
 
 <p align="center">
-  <img src="docs/images/practice_10_1.png" alt="Result of WEEK-10" width="750">
+  <img src="docs/images/practice_11_1.png" alt="Result of WEEK-11" width="750">
 </p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 
