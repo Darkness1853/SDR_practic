@@ -4,10 +4,13 @@
 
 #include <SoapySDR/Formats.hpp>
 #include <atomic>
+#include <chrono>
 #include <csignal>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 static std::atomic<bool> g_running{true};
@@ -20,7 +23,7 @@ static void handle_signal(int)
 int main(int argc, char *argv[])
 {
     if (argc < 2) {
-        std::cerr << "Использование: " << argv[0] << " <uri_устройства> [частота_TX_Гц]\n";
+        std::cerr << "Использование: " << argv[0] << " <uri_устройства> [--bpsk|--qpsk] [частота_TX_Гц]\n";
         return EXIT_FAILURE;
     }
 
@@ -29,7 +32,24 @@ int main(int argc, char *argv[])
 
     SdrConfig cfg;
     const std::string uri = argv[1];
-    const double freq_tx = (argc > 2) ? std::atof(argv[2]) : cfg.tx_freq;
+    double freq_tx = cfg.tx_freq;
+    ModulationMode mode = cfg.modulation;
+    for (int i = 2; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--bpsk") {
+            mode = ModulationMode::BPSK;
+        } else if (arg == "--qpsk") {
+            mode = ModulationMode::QPSK;
+        } else {
+            freq_tx = std::atof(arg.c_str());
+        }
+    }
+    {
+        std::ofstream mode_out("/tmp/sdr_tx_mode");
+        if (mode_out) {
+            mode_out << (mode == ModulationMode::QPSK ? "qpsk" : "bpsk") << '\n';
+        }
+    }
 
     std::cout << "[TX] Инициализация устройства: " << uri << std::endl;
 
@@ -38,7 +58,7 @@ int main(int argc, char *argv[])
     SoapySDR::Stream *tx_stream = nullptr;
 
     try {
-        dev = open_pluto_device(uri, true);
+        dev = open_pluto_device(uri, true, 10, &g_running);
         if (!dev) {
             std::cerr << "[TX] Ошибка открытия устройства\n";
             return EXIT_FAILURE;
@@ -62,12 +82,13 @@ int main(int argc, char *argv[])
 
         std::vector<int16_t> rx_buf(2 * rx_mtu);
         std::vector<int16_t> tx_buf(2 * tx_mtu);
-        build_tx_burst(tx_buf, tx_mtu, cfg.tx_payload, cfg.pulse_i, cfg.sps);
+        build_tx_burst(tx_buf, tx_mtu, cfg.tx_payload, cfg.pulse_i, cfg.sps, mode);
 
         dev->activateStream(rx_stream, 0, 0, 0);
         dev->activateStream(tx_stream, 0, 0, 0);
 
-        std::cout << "[TX] TX: " << dev->getFrequency(SOAPY_SDR_TX, 0) / 1e6
+        std::cout << "[TX] Модуляция: " << (mode == ModulationMode::QPSK ? "QPSK" : "BPSK")
+                  << " | TX: " << dev->getFrequency(SOAPY_SDR_TX, 0) / 1e6
                   << " МГц | RX(clock): " << dev->getFrequency(SOAPY_SDR_RX, 0) / 1e6
                   << " МГц | Fs: " << cfg.sample_rate / 1e6
                   << " МГц | MTU TX/RX: " << tx_mtu << "/" << rx_mtu << std::endl;
@@ -78,18 +99,40 @@ int main(int argc, char *argv[])
         size_t err_count = 0;
 
         for (size_t i = 0; g_running.load(); ++i) {
+            if (i % 20 == 0) {
+                std::ifstream mode_in("/tmp/sdr_tx_mode");
+                std::string m;
+                if (mode_in >> m) {
+                    ModulationMode next_mode = mode;
+                    if (m == "bpsk") {
+                        next_mode = ModulationMode::BPSK;
+                    } else if (m == "qpsk") {
+                        next_mode = ModulationMode::QPSK;
+                    }
+                    if (next_mode != mode) {
+                        mode = next_mode;
+                        build_tx_burst(tx_buf, tx_mtu, cfg.tx_payload, cfg.pulse_i, cfg.sps, mode);
+                        std::cout << "[TX] Переключена модуляция: "
+                                  << (mode == ModulationMode::QPSK ? "QPSK" : "BPSK") << std::endl;
+                    }
+                }
+            }
+
             int rx_flags = 0;
             long long time_ns = 0;
             int got = dev->readStream(rx_stream, rx_buffs, rx_mtu, rx_flags, time_ns, cfg.timeout_us);
-            if (got < 0) {
-                continue;
-            }
 
             if (i % cfg.tx_every_n == 0) {
-                long long tx_time = time_ns + cfg.tx_delay_ns;
-                write_tx_timestamp(tx_buf, tx_time);
+                int tx_flags = 0;
+                long long tx_time = 0;
+                if (got > 0) {
+                    tx_time = time_ns + cfg.tx_delay_ns;
+                    write_tx_timestamp(tx_buf, tx_time);
+                    tx_flags = SOAPY_SDR_HAS_TIME | SOAPY_SDR_END_BURST;
+                } else {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
 
-                int tx_flags = SOAPY_SDR_HAS_TIME | SOAPY_SDR_END_BURST;
                 int sent = dev->writeStream(tx_stream, tx_buffs, tx_mtu, tx_flags, tx_time, cfg.timeout_us);
                 if (sent == static_cast<int>(tx_mtu)) {
                     ++sent_packets;

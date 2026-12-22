@@ -21,8 +21,22 @@ std::vector<std::complex<int16_t>> modulate_bpsk(const std::vector<uint8_t> &bit
 {
     std::vector<std::complex<int16_t>> symbols(bits.size());
     for (size_t i = 0; i < bits.size(); ++i) {
-        const int16_t i_val = bits[i] ? static_cast<int16_t>(-amplitude) : amplitude;
+        const int16_t i_val = bits[i] ? amplitude : static_cast<int16_t>(-amplitude);
         symbols[i] = std::complex<int16_t>(i_val, 0);
+    }
+    return symbols;
+}
+
+std::vector<std::complex<int16_t>> modulate_qpsk(const std::vector<uint8_t> &bits, int16_t amplitude)
+{
+    const size_t num_symbols = (bits.size() + 1) / 2;
+    std::vector<std::complex<int16_t>> symbols(num_symbols);
+    for (size_t i = 0; i < num_symbols; ++i) {
+        const uint8_t bit_i = bits[2 * i];
+        const uint8_t bit_q = (2 * i + 1 < bits.size()) ? bits[2 * i + 1] : 0;
+        const int16_t i_val = bit_i ? amplitude : static_cast<int16_t>(-amplitude);
+        const int16_t q_val = bit_q ? amplitude : static_cast<int16_t>(-amplitude);
+        symbols[i] = std::complex<int16_t>(i_val, q_val);
     }
     return symbols;
 }
@@ -58,11 +72,15 @@ void build_tx_burst(
     size_t mtu,
     const std::string &payload,
     int16_t amplitude,
-    size_t sps)
+    size_t sps,
+    ModulationMode mode)
 {
     const size_t num_symbols = (mtu + sps - 1) / sps;
-    const auto bits = encode_text_to_bits(payload, num_symbols);
-    const auto symbols = modulate_bpsk(bits, amplitude);
+    const size_t bits_per_symbol = (mode == ModulationMode::QPSK) ? 2 : 1;
+    const auto bits = encode_text_to_bits(payload, num_symbols * bits_per_symbol);
+    const auto symbols = (mode == ModulationMode::QPSK)
+        ? modulate_qpsk(bits, amplitude)
+        : modulate_bpsk(bits, amplitude);
     const std::vector<int16_t> rect_kernel(sps, 1);
     const auto shaped = convolve_upsampled(symbols, sps, rect_kernel);
 

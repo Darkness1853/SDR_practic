@@ -3,16 +3,22 @@
 #include <cstddef>
 #include <cstdint>
 
+enum class ModulationMode {
+    BPSK,
+    QPSK,
+};
+
 struct SdrConfig {
     double sample_rate      = 1e6;
     double tx_freq          = 800e6;
     double rx_freq          = 800e6;
     double clock_rx_freq    = 850e6;
-    double tx_gain          = 60.0;
-    double rx_gain          = 30.0;
+    double tx_gain          = 75.0;
+    double rx_gain          = 50.0;
     int16_t pulse_i         = 1500 << 4;
     int16_t pulse_q         = 1500 << 4;
     size_t sps              = 10;
+    ModulationMode modulation = ModulationMode::QPSK;
     const char *tx_payload  = "SDR_Hello";
     size_t tx_packets       = 2000;
     size_t rx_packets       = 2500;

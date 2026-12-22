@@ -43,6 +43,8 @@ private:
     std::atomic<bool> live_mode_{false};
     std::atomic<bool> rx_running_{false};
     std::atomic<bool> paused_{false};
+    std::atomic<float> rx_gain_db_{50.0f};
+    std::atomic<bool> rx_gain_dirty_{false};
     std::atomic<size_t> rx_buffers_{0};
     std::atomic<size_t> rx_total_samples_{0};
     std::thread rx_thread_;
@@ -65,4 +67,5 @@ private:
     bool show_i_ = true;
     bool show_q_ = true;
     bool show_mag_ = false;
+    bool tx_qpsk_ = true;
 };

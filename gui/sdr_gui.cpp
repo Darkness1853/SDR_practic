@@ -66,6 +66,8 @@ void SdrGuiApp::start_live_rx(const std::string &uri, double rx_freq_hz)
     ring_count_ = 0;
     rx_buffers_.store(0);
     rx_total_samples_.store(0);
+    rx_gain_db_.store(static_cast<float>(cfg_.rx_gain));
+    rx_gain_dirty_.store(false);
     live_mode_.store(true);
     rx_running_.store(true);
     {
@@ -89,7 +91,7 @@ void SdrGuiApp::rx_worker(std::string uri, double rx_freq_hz)
     SoapySDR::Stream *rx_stream = nullptr;
 
     try {
-        dev = open_pluto_device(uri, true);
+        dev = open_pluto_device(uri, true, 10, &rx_running_);
         if (!dev) {
             std::lock_guard<std::mutex> lock(data_mutex_);
             status_msg_ = "Ошибка открытия RX: " + uri;
@@ -97,7 +99,8 @@ void SdrGuiApp::rx_worker(std::string uri, double rx_freq_hz)
             return;
         }
 
-        configure_channel(dev, SOAPY_SDR_RX, cfg_.sample_rate, rx_freq_hz, cfg_.rx_gain);
+        configure_channel(dev, SOAPY_SDR_RX, cfg_.sample_rate, rx_freq_hz,
+                          static_cast<double>(rx_gain_db_.load()));
         rx_stream = dev->setupStream(SOAPY_SDR_RX, SOAPY_SDR_CS16, {0});
         if (!rx_stream) {
             std::lock_guard<std::mutex> lock(data_mutex_);
@@ -119,6 +122,9 @@ void SdrGuiApp::rx_worker(std::string uri, double rx_freq_hz)
 
         void *buffs[] = {rx_buf.data()};
         while (rx_running_.load()) {
+            if (rx_gain_dirty_.exchange(false)) {
+                dev->setGain(SOAPY_SDR_RX, 0, static_cast<double>(rx_gain_db_.load()));
+            }
             int flags = 0;
             long long ts = 0;
             int got = dev->readStream(rx_stream, buffs, mtu, flags, ts, cfg_.timeout_us);
@@ -288,6 +294,18 @@ void SdrGuiApp::render_sidebar()
     if (live_mode_.load()) {
         ImGui::Text("Буферов RX: %zu", rx_buffers_.load());
         ImGui::Text("Принято сэмплов: %zu", rx_total_samples_.load());
+        float gain_ui = rx_gain_db_.load();
+        if (ImGui::SliderFloat("Усиление RX (дБ)", &gain_ui, 0.0f, 73.0f, "%.1f")) {
+            rx_gain_db_.store(gain_ui);
+            rx_gain_dirty_.store(true);
+        }
+        if (ImGui::Button(tx_qpsk_ ? "Модуляция: QPSK" : "Модуляция: BPSK", ImVec2(-1.0f, 0.0f))) {
+            tx_qpsk_ = !tx_qpsk_;
+            std::ofstream mode_out("/tmp/sdr_tx_mode");
+            if (mode_out) {
+                mode_out << (tx_qpsk_ ? "qpsk" : "bpsk") << '\n';
+            }
+        }
         if (ImGui::Button(paused_.load() ? "Продолжить" : "Пауза", ImVec2(-1.0f, 0.0f))) {
             paused_.store(!paused_.load());
         }

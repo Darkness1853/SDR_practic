@@ -33,6 +33,25 @@ normalize_uri() {
 URI_TX=$(normalize_uri "$1")
 URI_RX=$(normalize_uri "$2")
 
+GUI_PID=""
+TX_PID=""
+
+cleanup() {
+    if [ -n "$TX_PID" ]; then
+        sudo kill -TERM "$TX_PID" 2>/dev/null || true
+        wait "$TX_PID" 2>/dev/null || true
+        TX_PID=""
+    fi
+    if [ -n "$GUI_PID" ]; then
+        sudo kill -TERM "$GUI_PID" 2>/dev/null || true
+        wait "$GUI_PID" 2>/dev/null || true
+        GUI_PID=""
+    fi
+    stty onlcr 2>/dev/null || true
+}
+
+trap 'cleanup; exit 130' INT TERM
+
 sudo -v
 
 sudo env \
@@ -55,11 +74,9 @@ TX_PID=$!
 
 RX_RC=0
 wait "$GUI_PID" || RX_RC=$?
+GUI_PID=""
 
-sudo kill "$TX_PID" 2>/dev/null || true
-wait "$TX_PID" 2>/dev/null || true
+cleanup
 TX_RC=0
-
-stty onlcr 2>/dev/null || true
 
 [ "$TX_RC" -eq 0 ] && [ "$RX_RC" -eq 0 ]
