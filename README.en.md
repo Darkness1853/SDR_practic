@@ -36,7 +36,8 @@
   - [Practice Works](#practice-works)
   - [What Was Done](#what-was-done)
     - [Week 9](#week-9)
-  - [Result of WEEK-9](#result-of-week-9)
+    - [Week 10](#week-10)
+  - [Result of WEEK-10](#result-of-week-10)
   - [License](#license)
   - [Glossary](#glossary)
 
@@ -178,6 +179,7 @@ python3 test/test_success.py
 | **6-7** | Architecture Refactoring, BPSK, Convolution, and ImGui Live Analyzer | [practice_6_7](docs/practice_6_7) | **Done** |
 | **8** | Transmitter (`BPSK / QPSK`, upsampling, convolution) and GUI Updates | [practice_8](docs/practice_8) | **Done** |
 | **9** | Receiver: Matched Filter, Symbol Selection, and Eye Diagram | [practice_9](docs/practice_9) | **Done** |
+| **10** | Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto | [practice_10](docs/practice_10) | **Done** |
 
 ---
 
@@ -186,13 +188,21 @@ python3 test/test_success.py
 ### Week 9
 - Added the receiver DSP module ([src/rx_dsp.cpp](src/rx_dsp.cpp)): 10-tap rectangular matched filter, symbol sample selection (`offset 0..9`), and `Auto Offset` by max energy in the visible window.
 - Added matched filter toggle, symbol marker overlays on the `I/Q` plot, a `1:1` constellation, a separate Eye Diagram plot, live RX gain slider, and `QPSK / BPSK` button in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
+
+### Week 10
+- Added offset energy profiling across `0..9` (`compute_offset_energies` in [src/rx_dsp.cpp](src/rx_dsp.cpp)), an Offset Energy bar chart, and `Auto-track Offset` mode in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
+- Added `Q` channel symbol markers, `I / Q` channel switch for the Eye Diagram, axis auto-fit, in-GUI `.pcm` / URI source switching, and full `RU / EN` localization of live controls.
 - Next step: symbol timing synchronization (Mueller-Muller / Gardner) and carrier frequency recovery (Costas loop).
 
 ---
 
-## Result of WEEK-9
+## Result of WEEK-10
 
-- Configured matched filtering and symbol sample selection on recorded `pluto1.pcm` inside the `sdr_gui` analyzer.
+- The `sdr_gui` analyzer displays time-domain `I/Q` waveforms with dual-channel symbol markers, `1:1` constellation, `I / Q` eye diagram, and the offset energy profile.
+
+<p align="center">
+  <img src="docs/images/practice_10_1.png" alt="Result of WEEK-10" width="750">
+</p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 
 <p align="center">

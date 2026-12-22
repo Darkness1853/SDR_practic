@@ -19,6 +19,14 @@ void sample_symbols(
     std::vector<float> &sym_q,
     std::vector<float> &sym_idx);
 
+void compute_offset_energies(
+    const std::vector<float> &mf_i,
+    const std::vector<float> &mf_q,
+    size_t sps,
+    std::vector<float> &energies,
+    size_t start = 0,
+    size_t count = 0);
+
 size_t find_best_symbol_offset(
     const std::vector<float> &mf_i,
     const std::vector<float> &mf_q,

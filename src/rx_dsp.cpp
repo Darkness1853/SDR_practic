@@ -64,22 +64,21 @@ void sample_symbols(
     }
 }
 
-size_t find_best_symbol_offset(
+void compute_offset_energies(
     const std::vector<float> &mf_i,
     const std::vector<float> &mf_q,
     size_t sps,
+    std::vector<float> &energies,
     size_t start,
     size_t count)
 {
+    energies.assign(sps, 0.0f);
     const size_t n = std::min(mf_i.size(), mf_q.size());
     if (n == 0 || sps == 0 || start >= n) {
-        return 0;
+        return;
     }
 
     const size_t end = (count == 0) ? n : std::min(n, start + count);
-    size_t best_offset = 0;
-    double best_energy = -1.0;
-
     for (size_t off = 0; off < sps; ++off) {
         double sum_sq = 0.0;
         size_t samples_used = 0;
@@ -90,11 +89,31 @@ size_t find_best_symbol_offset(
             ++samples_used;
         }
         if (samples_used > 0) {
-            const double avg = sum_sq / static_cast<double>(samples_used);
-            if (avg > best_energy) {
-                best_energy = avg;
-                best_offset = (start + off) % sps;
-            }
+            const size_t mod_off = (start + off) % sps;
+            energies[mod_off] = static_cast<float>(sum_sq / static_cast<double>(samples_used));
+        }
+    }
+}
+
+size_t find_best_symbol_offset(
+    const std::vector<float> &mf_i,
+    const std::vector<float> &mf_q,
+    size_t sps,
+    size_t start,
+    size_t count)
+{
+    if (sps == 0) {
+        return 0;
+    }
+    std::vector<float> energies;
+    compute_offset_energies(mf_i, mf_q, sps, energies, start, count);
+
+    size_t best_offset = 0;
+    float best_energy = -1.0f;
+    for (size_t off = 0; off < energies.size(); ++off) {
+        if (energies[off] > best_energy) {
+            best_energy = energies[off];
+            best_offset = off;
         }
     }
     return best_offset;

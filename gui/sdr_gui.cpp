@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 
 static bool ends_with_pcm(const std::string &s)
@@ -20,6 +21,7 @@ static bool ends_with_pcm(const std::string &s)
 SdrGuiApp::SdrGuiApp(const std::string &source, double rx_freq_hz)
     : source_(source)
 {
+    std::snprintf(source_buf_, sizeof(source_buf_), "%s", source_.c_str());
     if (ends_with_pcm(source_)) {
         load_file(source_);
     } else {
@@ -206,6 +208,10 @@ void SdrGuiApp::sync_live_snapshot()
 
 bool SdrGuiApp::load_file(const std::string &path)
 {
+    stop_live_rx();
+    live_mode_.store(false);
+    source_ = path;
+
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) {
         status_msg_ = "Файл не найден: " + path;
@@ -264,6 +270,7 @@ bool SdrGuiApp::load_file(const std::string &path)
             mf_i_, mf_q_, cfg_.sps, static_cast<size_t>(view_offset_), static_cast<size_t>(view_length_)));
         update_rx_dsp();
     }
+    refit_axes_ = true;
     status_msg_ = "Файл: " + path + " (" + std::to_string(count) + " сэмплов)";
     return true;
 }
@@ -309,6 +316,19 @@ void SdrGuiApp::update_rx_dsp()
         mf_mag_[i] = std::sqrt(iv * iv + qv * qv);
     }
 
+    const size_t win_off = (view_offset_ > 0) ? static_cast<size_t>(view_offset_) : 0;
+    const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
+    compute_offset_energies(mf_i_, mf_q_, cfg_.sps, offset_energies_, win_off, win_len);
+    if (auto_offset_ && !offset_energies_.empty()) {
+        size_t best_off = 0;
+        for (size_t off = 1; off < offset_energies_.size(); ++off) {
+            if (offset_energies_[off] > offset_energies_[best_off]) {
+                best_off = off;
+            }
+        }
+        symbol_offset_ = static_cast<int>(best_off);
+    }
+
     const auto &src_i = use_mf_ ? mf_i_ : samples_i_;
     const auto &src_q = use_mf_ ? mf_q_ : samples_q_;
     sample_symbols(src_i, src_q, cfg_.sps, static_cast<size_t>(symbol_offset_), sym_i_, sym_q_, sym_idx_);
@@ -332,22 +352,39 @@ void SdrGuiApp::render_sidebar()
         ImGui::TextWrapped("%s", status_msg_.c_str());
     }
 
+    ImGui::SetNextItemWidth(195.0f);
+    ImGui::InputText("##source", source_buf_, sizeof(source_buf_));
+    ImGui::SameLine();
+    if (ImGui::Button(tr("Открыть", "Open"), ImVec2(-1.0f, 0.0f))) {
+        const std::string next_src(source_buf_);
+        if (!next_src.empty()) {
+            if (ends_with_pcm(next_src)) {
+                load_file(next_src);
+            } else {
+                start_live_rx(next_src, cfg_.rx_freq);
+            }
+        }
+    }
+
     if (live_mode_.load()) {
-        ImGui::Text("Буферов RX: %zu", rx_buffers_.load());
-        ImGui::Text("Принято сэмплов: %zu", rx_total_samples_.load());
+        ImGui::Text("%s: %zu", tr("Буферов RX", "RX Buffers"), rx_buffers_.load());
+        ImGui::Text("%s: %zu", tr("Принято сэмплов", "RX Samples"), rx_total_samples_.load());
         float gain_ui = rx_gain_db_.load();
-        if (ImGui::SliderFloat("Усиление RX (дБ)", &gain_ui, 0.0f, 73.0f, "%.1f")) {
+        if (ImGui::SliderFloat(tr("Усиление RX (дБ)", "RX Gain (dB)"), &gain_ui, 0.0f, 73.0f, "%.1f")) {
             rx_gain_db_.store(gain_ui);
             rx_gain_dirty_.store(true);
         }
-        if (ImGui::Button(tx_qpsk_ ? "Модуляция: QPSK" : "Модуляция: BPSK", ImVec2(-1.0f, 0.0f))) {
+        if (ImGui::Button(tx_qpsk_ ? tr("Модуляция: QPSK", "Modulation: QPSK")
+                                   : tr("Модуляция: BPSK", "Modulation: BPSK"),
+                          ImVec2(-1.0f, 0.0f))) {
             tx_qpsk_ = !tx_qpsk_;
             std::ofstream mode_out("/tmp/sdr_tx_mode");
             if (mode_out) {
                 mode_out << (tx_qpsk_ ? "qpsk" : "bpsk") << '\n';
             }
         }
-        if (ImGui::Button(paused_.load() ? "Продолжить" : "Пауза", ImVec2(-1.0f, 0.0f))) {
+        if (ImGui::Button(paused_.load() ? tr("Продолжить", "Resume") : tr("Пауза", "Pause"),
+                          ImVec2(-1.0f, 0.0f))) {
             paused_.store(!paused_.load());
         }
     }
@@ -357,17 +394,23 @@ void SdrGuiApp::render_sidebar()
     ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Окно отображения", "Display Window"));
 
     const int total = static_cast<int>(samples_i_.size());
+    bool dsp_dirty = false;
     if (total > 0) {
-        ImGui::SliderInt(tr("Смещение", "Offset"), &view_offset_, 0, std::max(0, total - 1));
-        ImGui::SliderInt(tr("Длина", "Length"), &view_length_, 500, std::min(total, 100000));
+        if (ImGui::SliderInt(tr("Смещение", "Offset"), &view_offset_, 0, std::max(0, total - 1))) {
+            dsp_dirty = true;
+        }
+        if (ImGui::SliderInt(tr("Длина", "Length"), &view_length_, 200, std::min(total, 100000))) {
+            dsp_dirty = true;
+        }
 
-        if (ImGui::Button("4k", ImVec2(64.0f, 0.0f))) view_length_ = std::min(total, 4000);
+        if (ImGui::Button("500", ImVec2(58.0f, 0.0f))) { view_length_ = std::min(total, 500); dsp_dirty = true; }
         ImGui::SameLine();
-        if (ImGui::Button("25k", ImVec2(64.0f, 0.0f))) view_length_ = std::min(total, 25000);
+        if (ImGui::Button("4k", ImVec2(58.0f, 0.0f))) { view_length_ = std::min(total, 4000); dsp_dirty = true; }
         ImGui::SameLine();
-        if (ImGui::Button("100k", ImVec2(-1.0f, 0.0f))) {
-            view_offset_ = 0;
-            view_length_ = std::min(total, 100000);
+        if (ImGui::Button("25k", ImVec2(58.0f, 0.0f))) { view_length_ = std::min(total, 25000); dsp_dirty = true; }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("Авто", "Fit"), ImVec2(-1.0f, 0.0f))) {
+            refit_axes_ = true;
         }
     }
 
@@ -381,13 +424,16 @@ void SdrGuiApp::render_sidebar()
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Приемник (СФ / Символы)", "Receiver (MF / Symbols)"));
-    bool dsp_dirty = false;
     if (ImGui::Checkbox(tr("Согласованный фильтр", "Matched Filter"), &use_mf_)) {
         dsp_dirty = true;
     }
     ImGui::Checkbox(tr("Символьные отсчеты", "Symbol Samples"), &show_symbols_);
+    if (ImGui::Checkbox(tr("Авто-трекинг сдвига", "Auto-track Offset"), &auto_offset_)) {
+        dsp_dirty = true;
+    }
     const int max_off = (cfg_.sps > 1) ? static_cast<int>(cfg_.sps - 1) : 0;
     if (ImGui::SliderInt(tr("Сдвиг", "Offset"), &symbol_offset_, 0, max_off)) {
+        auto_offset_ = false;
         dsp_dirty = true;
     }
     if (ImGui::Button(tr("Авто-сдвиг (по макс. энергии)", "Auto Offset (Max Energy)"), ImVec2(-1.0f, 0.0f))) {
@@ -395,6 +441,11 @@ void SdrGuiApp::render_sidebar()
         const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
         symbol_offset_ = static_cast<int>(find_best_symbol_offset(mf_i_, mf_q_, cfg_.sps, win_off, win_len));
         dsp_dirty = true;
+    }
+    if (ImGui::Button(eye_use_q_ ? tr("Глазковая: канал Q", "Eye Channel: Q")
+                                 : tr("Глазковая: канал I", "Eye Channel: I"),
+                      ImVec2(-1.0f, 0.0f))) {
+        eye_use_q_ = !eye_use_q_;
     }
     if (dsp_dirty) {
         update_rx_dsp();
@@ -422,17 +473,28 @@ void SdrGuiApp::render_plots()
     const int count = std::min(view_length_, std::max(0, total - offset));
 
     const ImVec2 avail = ImGui::GetContentRegionAvail();
-    const float wave_h = avail.y * 0.54f;
+    const float wave_h = avail.y * 0.50f;
 
     const auto &plot_i = (use_mf_ && mf_i_.size() == samples_i_.size()) ? mf_i_ : samples_i_;
     const auto &plot_q = (use_mf_ && mf_q_.size() == samples_q_.size()) ? mf_q_ : samples_q_;
     const auto &plot_mag = (use_mf_ && mf_mag_.size() == samples_mag_.size()) ? mf_mag_ : samples_mag_;
 
+    double y_lim = 2200.0;
+    if (count > 0) {
+        float max_abs = 100.0f;
+        for (int i = 0; i < count; ++i) {
+            max_abs = std::max(max_abs, std::fabs(plot_i[static_cast<size_t>(offset + i)]));
+            max_abs = std::max(max_abs, std::fabs(plot_q[static_cast<size_t>(offset + i)]));
+        }
+        y_lim = static_cast<double>(max_abs) * 1.15;
+    }
+    const ImGuiCond fit_cond = refit_axes_ ? ImGuiCond_Always : ImGuiCond_Once;
+
     if (ImPlot::BeginPlot(tr("Временная область (I/Q)", "Time Domain (I/Q)"),
                           ImVec2(-1.0f, wave_h), ImPlotFlags_Crosshairs)) {
         ImPlot::SetupAxes(tr("Отсчет (n)", "Sample (n)"), tr("Амплитуда", "Amplitude"),
                           ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
-        ImPlot::SetupAxisLimits(ImAxis_Y1, -2200.0, 2200.0, ImGuiCond_Once);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -y_lim, y_lim, fit_cond);
         if (count > 0) {
             if (show_i_) {
                 ImPlotSpec spec_i;
@@ -458,33 +520,44 @@ void SdrGuiApp::render_plots()
                     (static_cast<size_t>(offset + count) + cfg_.sps - 1) / cfg_.sps);
                 if (s_end > s_start) {
                     const int s_count = static_cast<int>(s_end - s_start);
-                    ImPlotSpec spec_sym;
-                    spec_sym.Marker = ImPlotMarker_Circle;
-                    spec_sym.MarkerSize = 4.0f;
-                    spec_sym.MarkerFillColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
-                    spec_sym.MarkerLineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
-                    ImPlot::PlotScatter(tr("Символы (I)", "Symbols (I)"),
-                                        &sym_idx_[s_start], &sym_i_[s_start], s_count, spec_sym);
+                    if (show_i_) {
+                        ImPlotSpec spec_sym_i;
+                        spec_sym_i.Marker = ImPlotMarker_Circle;
+                        spec_sym_i.MarkerSize = 4.0f;
+                        spec_sym_i.MarkerFillColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
+                        spec_sym_i.MarkerLineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
+                        ImPlot::PlotScatter(tr("Символы (I)", "Symbols (I)"),
+                                            &sym_idx_[s_start], &sym_i_[s_start], s_count, spec_sym_i);
+                    }
+                    if (show_q_) {
+                        ImPlotSpec spec_sym_q;
+                        spec_sym_q.Marker = ImPlotMarker_Diamond;
+                        spec_sym_q.MarkerSize = 4.0f;
+                        spec_sym_q.MarkerFillColor = ImVec4(0.95f, 0.55f, 0.95f, 0.90f);
+                        spec_sym_q.MarkerLineColor = ImVec4(0.95f, 0.55f, 0.95f, 0.90f);
+                        ImPlot::PlotScatter(tr("Символы (Q)", "Symbols (Q)"),
+                                            &sym_idx_[s_start], &sym_q_[s_start], s_count, spec_sym_q);
+                    }
                 }
             }
         }
         ImPlot::EndPlot();
     }
 
-    const float rem_h = std::max(120.0f, ImGui::GetContentRegionAvail().y);
-    const float const_size = std::min(avail.x * 0.45f, rem_h);
+    const float rem_h = std::max(140.0f, ImGui::GetContentRegionAvail().y);
+    const float const_size = std::min(avail.x * 0.34f, rem_h);
 
     if (ImPlot::BeginPlot(tr("Фазовое созвездие (I vs Q)", "Constellation (I vs Q)"),
                           ImVec2(const_size, const_size), ImPlotFlags_Equal)) {
         ImPlot::SetupAxes("Real (I)", "Imag (Q)", ImPlotAxisFlags_None, ImPlotAxisFlags_None);
-        ImPlot::SetupAxisLimits(ImAxis_X1, -2200.0, 2200.0, ImGuiCond_Once);
-        ImPlot::SetupAxisLimits(ImAxis_Y1, -2200.0, 2200.0, ImGuiCond_Once);
+        ImPlot::SetupAxisLimits(ImAxis_X1, -y_lim, y_lim, fit_cond);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -y_lim, y_lim, fit_cond);
         if (count > 0) {
             ImPlotSpec spec_iq;
             spec_iq.Marker = ImPlotMarker_Circle;
-            spec_iq.MarkerSize = show_symbols_ ? 3.0f : 2.0f;
-            spec_iq.MarkerFillColor = ImVec4(0.35f, 0.85f, 0.65f, 0.70f);
-            spec_iq.MarkerLineColor = ImVec4(0.35f, 0.85f, 0.65f, 0.70f);
+            spec_iq.MarkerSize = show_symbols_ ? 3.2f : 2.0f;
+            spec_iq.MarkerFillColor = ImVec4(0.35f, 0.85f, 0.65f, 0.75f);
+            spec_iq.MarkerLineColor = ImVec4(0.35f, 0.85f, 0.65f, 0.75f);
             if (show_symbols_ && !sym_i_.empty() && cfg_.sps > 0) {
                 const size_t s_start = static_cast<size_t>(offset) / cfg_.sps;
                 const size_t s_end = std::min(sym_i_.size(),
@@ -503,13 +576,20 @@ void SdrGuiApp::render_plots()
 
     ImGui::SameLine();
 
-    if (ImPlot::BeginPlot(tr("Глазковая диаграмма (I)", "Eye Diagram (I)"),
-                          ImVec2(-1.0f, const_size))) {
+    const float right_w = std::max(200.0f, ImGui::GetContentRegionAvail().x);
+    const float eye_w = right_w * 0.60f;
+    const auto &eye_src = eye_use_q_ ? plot_q : plot_i;
+    const char *eye_title = eye_use_q_
+        ? tr("Глазковая диаграмма (Q)", "Eye Diagram (Q)")
+        : tr("Глазковая диаграмма (I)", "Eye Diagram (I)");
+
+    if (ImPlot::BeginPlot(eye_title, ImVec2(eye_w, const_size))) {
         const int eye_len = static_cast<int>(cfg_.sps * 2);
-        ImPlot::SetupAxes(tr("Отсчет в окне", "Sample in Eye"), tr("Амплитуда (I)", "Amplitude (I)"),
+        ImPlot::SetupAxes(tr("Отсчет в окне", "Sample in Eye"),
+                          eye_use_q_ ? "Q" : "I",
                           ImPlotAxisFlags_None, ImPlotAxisFlags_None);
         ImPlot::SetupAxisLimits(ImAxis_X1, 0.0, static_cast<double>(std::max(1, eye_len - 1)), ImGuiCond_Always);
-        ImPlot::SetupAxisLimits(ImAxis_Y1, -2200.0, 2200.0, ImGuiCond_Once);
+        ImPlot::SetupAxisLimits(ImAxis_Y1, -y_lim, y_lim, fit_cond);
         if (count >= eye_len && eye_len > 0) {
             std::vector<float> eye_x(static_cast<size_t>(eye_len));
             for (int k = 0; k < eye_len; ++k) {
@@ -519,10 +599,12 @@ void SdrGuiApp::render_plots()
             const int max_traces = 120;
             int traces = 0;
             ImPlotSpec spec_eye;
-            spec_eye.LineColor = ImVec4(0.25f, 0.75f, 1.00f, 0.35f);
+            spec_eye.LineColor = eye_use_q_
+                ? ImVec4(1.00f, 0.45f, 0.50f, 0.35f)
+                : ImVec4(0.25f, 0.75f, 1.00f, 0.35f);
             spec_eye.LineWeight = 1.1f;
             for (int s = offset; s + eye_len <= offset + count && traces < max_traces; s += step) {
-                ImPlot::PlotLine("##eye", eye_x.data(), &plot_i[static_cast<size_t>(s)], eye_len, spec_eye);
+                ImPlot::PlotLine("##eye", eye_x.data(), &eye_src[static_cast<size_t>(s)], eye_len, spec_eye);
                 ++traces;
             }
             const double markers[2] = {
@@ -536,6 +618,33 @@ void SdrGuiApp::render_plots()
         }
         ImPlot::EndPlot();
     }
+
+    ImGui::SameLine();
+
+    if (ImPlot::BeginPlot(tr("Энергия по сдвигу", "Offset Energy"), ImVec2(-1.0f, const_size))) {
+        ImPlot::SetupAxes(tr("Сдвиг", "Offset"), tr("Энергия", "Energy"),
+                          ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
+        if (!offset_energies_.empty()) {
+            const int n_off = static_cast<int>(offset_energies_.size());
+            std::vector<double> xs(static_cast<size_t>(n_off));
+            std::vector<double> ys(static_cast<size_t>(n_off));
+            for (int k = 0; k < n_off; ++k) {
+                xs[static_cast<size_t>(k)] = static_cast<double>(k);
+                ys[static_cast<size_t>(k)] = static_cast<double>(offset_energies_[static_cast<size_t>(k)]);
+            }
+            ImPlotSpec spec_bar;
+            spec_bar.FillColor = ImVec4(0.30f, 0.72f, 0.95f, 0.80f);
+            ImPlot::PlotBars(tr("Энергия", "Energy"), xs.data(), ys.data(), n_off, 0.65, spec_bar);
+
+            const double cur_x = static_cast<double>(symbol_offset_);
+            ImPlotSpec spec_sel;
+            spec_sel.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
+            spec_sel.LineWeight = 2.0f;
+            ImPlot::PlotInfLines(tr("Выбран", "Selected"), &cur_x, 1, spec_sel);
+        }
+        ImPlot::EndPlot();
+    }
+    refit_axes_ = false;
 
     ImGui::EndChild();
 }

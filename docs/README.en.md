@@ -12,6 +12,7 @@
   - [Practices 6-7 - Architecture Refactoring, Digital Modulation, Convolution, and ImGui Live Analyzer](#practices-6-7---architecture-refactoring-digital-modulation-convolution-and-imgui-live-analyzer)
   - [Practice 8 - Transmitter (BPSK/QPSK, Upsampling, Convolution) and GUI Updates](#practice-8---transmitter-bpskqpsk-upsampling-convolution-and-gui-updates)
   - [Practice 9 - Matched Filter, Symbol Selection, and Eye Diagram](#practice-9---matched-filter-symbol-selection-and-eye-diagram)
+  - [Practice 10 - Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto](#practice-10---symbol-sample-visualization-and-imgui-enhancements-for-adalm-pluto)
 
 ---
 
@@ -143,6 +144,25 @@ Added the receiver DSP module ([rx_dsp.cpp](../src/rx_dsp.cpp)) and integrated i
 
 <p align="center">
   <img src="images/practice_9_1.png" alt="Week 9 Result" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 10 - Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto
+
+<details><summary>Task Details</summary>
+
+Extended the receiver DSP module ([rx_dsp.cpp](../src/rx_dsp.cpp)) and the ImGui analyzer ([sdr_gui.cpp](../gui/sdr_gui.cpp)) for clearer symbol sample selection and smoother Adalm-Pluto workflow.
+
+- **Added functionality:**
+  - Offset energy profile - computes symbol energy for each offset `0..9` and displays an `Offset Energy` bar chart in the GUI.
+  - Auto-track offset - automatically keeps the optimal symbol offset for the active window.
+  - ImGui enhancements - `Q` channel symbol markers, `I / Q` eye diagram toggle, axis auto-fit button, in-GUI `.pcm` / URI source switcher, and `RU / EN` translation for live controls.
+
+<p align="center">
+  <img src="images/practice_10_1.png" alt="Week 10 Result" width="600">
 </p>
 
 </details>

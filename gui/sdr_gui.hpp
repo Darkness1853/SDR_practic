@@ -67,8 +67,10 @@ private:
     std::vector<float> sym_i_;
     std::vector<float> sym_q_;
     std::vector<float> sym_idx_;
+    std::vector<float> offset_energies_;
     SignalStats stats_{};
 
+    char source_buf_[256] = {};
     int view_offset_ = 0;
     int view_length_ = 25000;
     bool show_i_ = true;
@@ -76,6 +78,9 @@ private:
     bool show_mag_ = false;
     bool use_mf_ = true;
     bool show_symbols_ = true;
+    bool auto_offset_ = false;
+    bool eye_use_q_ = false;
+    bool refit_axes_ = true;
     int symbol_offset_ = 0;
     bool tx_qpsk_ = true;
     bool lang_en_ = false;
