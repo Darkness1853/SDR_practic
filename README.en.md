@@ -39,7 +39,8 @@
     - [Week 10](#week-10)
     - [Week 11](#week-11)
     - [Week 12](#week-12)
-  - [Result of WEEK-12](#result-of-week-12)
+    - [Week 13](#week-13)
+  - [Result of WEEK-13](#result-of-week-13)
   - [License](#license)
   - [Glossary](#glossary)
 
@@ -184,6 +185,7 @@ python3 test/test_success.py
 | **10** | Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto | [practice_10](docs/practice_10) | **Done** |
 | **11** | Receiver: Symbol Timing Synchronization (Gardner TED) | [practice_11](docs/practice_11) | **Done** |
 | **12** | Receiver: Linear Interpolation and Drift Tracking | [practice_12](docs/practice_12) | **Done** |
+| **13** | Receiver: Coarse Frequency Synchronization (CFO) | [practice_13](docs/practice_13) | **Done** |
 
 ---
 
@@ -204,16 +206,20 @@ python3 test/test_success.py
 ### Week 12
 - Added linear sample interpolation (`sample_at` in [src/rx_dsp.cpp](src/rx_dsp.cpp)) and wrap-around base tracking across `0`/`1` for clock-drift tolerance.
 - Added `Linear Interp` checkbox and a toggle between timing offset `p2 * sps` and TED error `e(n)` in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
-- Next step: carrier frequency synchronization (Costas loop) and end-to-end transmission.
+
+### Week 13
+- Implemented coarse frequency synchronization in [src/rx_dsp.cpp](src/rx_dsp.cpp): `z^M` FFT-based CFO estimation (`estimate_coarse_freq_offset`) and complex mixing correction (`apply_coarse_freq_sync`).
+- Added `Coarse Freq Sync` toggle, `CFO (Hz)` slider, `Estimate CFO (FFT)` button, and `CFO Spectrum (z^M)` plot in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
+- Next step: Costas loop (fine carrier phase/frequency recovery) and end-to-end transmission.
 
 ---
 
-## Result of WEEK-12
+## Result of WEEK-13
 
-- The Gardner loop with linear interpolation drives timing error toward zero and locks onto symbol peaks.
+- The `sdr_gui` analyzer estimates CFO via FFT and compensates the carrier offset before the matched filter and Gardner loop.
 
 <p align="center">
-  <img src="docs/images/practice_12_1.png" alt="Result of WEEK-12" width="750">
+  <img src="docs/images/practice_13_1.png" alt="Result of WEEK-13" width="750">
 </p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 

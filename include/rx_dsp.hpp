@@ -51,3 +51,21 @@ void gardner_symbol_sync(
     float zeta = 0.707f,
     size_t start_offset = 0,
     bool use_interp = true);
+
+double estimate_coarse_freq_offset(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    double sample_rate,
+    int mod_order,
+    std::vector<float> *spectrum_mag = nullptr,
+    std::vector<float> *spectrum_freqs = nullptr,
+    size_t start = 0,
+    size_t count = 0);
+
+void apply_coarse_freq_sync(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    double freq_hz,
+    double sample_rate,
+    std::vector<float> &out_i,
+    std::vector<float> &out_q);

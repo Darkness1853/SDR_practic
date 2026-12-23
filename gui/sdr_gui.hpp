@@ -62,6 +62,10 @@ private:
     std::vector<float> samples_q_;
     std::vector<float> samples_mag_;
     std::vector<float> sample_idx_;
+    std::vector<float> cfo_i_;
+    std::vector<float> cfo_q_;
+    std::vector<float> cfo_spec_mag_;
+    std::vector<float> cfo_spec_freqs_;
     std::vector<float> mf_i_;
     std::vector<float> mf_q_;
     std::vector<float> mf_mag_;
@@ -79,6 +83,9 @@ private:
     bool show_q_ = true;
     bool show_mag_ = false;
     bool use_mf_ = true;
+    bool use_cfo_ = true;
+    bool show_cfo_spec_ = false;
+    float cfo_hz_ = 0.0f;
     bool show_symbols_ = true;
     bool use_gardner_ = true;
     bool use_interp_ = true;

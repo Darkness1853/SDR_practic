@@ -266,6 +266,11 @@ bool SdrGuiApp::load_file(const std::string &path)
         }
         view_offset_ = static_cast<int>(first_burst);
         view_length_ = std::min(static_cast<int>(count - first_burst), 500);
+        cfo_hz_ = static_cast<float>(estimate_coarse_freq_offset(
+            samples_i_, samples_q_, cfg_.sample_rate, tx_qpsk_ ? 4 : 2,
+            &cfo_spec_mag_, &cfo_spec_freqs_,
+            static_cast<size_t>(view_offset_), static_cast<size_t>(view_length_)));
+        update_rx_dsp();
         symbol_offset_ = static_cast<int>(find_best_symbol_offset(
             mf_i_, mf_q_, cfg_.sps, static_cast<size_t>(view_offset_), static_cast<size_t>(view_length_)));
         update_rx_dsp();
@@ -307,7 +312,22 @@ void SdrGuiApp::update_stats()
 
 void SdrGuiApp::update_rx_dsp()
 {
-    apply_matched_filter(samples_i_, samples_q_, cfg_.sps, mf_i_, mf_q_);
+    const size_t win_off = (view_offset_ > 0) ? static_cast<size_t>(view_offset_) : 0;
+    const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
+
+    estimate_coarse_freq_offset(samples_i_, samples_q_, cfg_.sample_rate, tx_qpsk_ ? 4 : 2,
+                                &cfo_spec_mag_, &cfo_spec_freqs_, win_off, win_len);
+
+    const std::vector<float> *base_i = &samples_i_;
+    const std::vector<float> *base_q = &samples_q_;
+    if (use_cfo_) {
+        apply_coarse_freq_sync(samples_i_, samples_q_, static_cast<double>(cfo_hz_),
+                               cfg_.sample_rate, cfo_i_, cfo_q_);
+        base_i = &cfo_i_;
+        base_q = &cfo_q_;
+    }
+
+    apply_matched_filter(*base_i, *base_q, cfg_.sps, mf_i_, mf_q_);
     const size_t n = mf_i_.size();
     mf_mag_.resize(n);
     for (size_t i = 0; i < n; ++i) {
@@ -316,8 +336,6 @@ void SdrGuiApp::update_rx_dsp()
         mf_mag_[i] = std::sqrt(iv * iv + qv * qv);
     }
 
-    const size_t win_off = (view_offset_ > 0) ? static_cast<size_t>(view_offset_) : 0;
-    const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
     compute_offset_energies(mf_i_, mf_q_, cfg_.sps, offset_energies_, win_off, win_len);
     if (auto_offset_ && !offset_energies_.empty()) {
         size_t best_off = 0;
@@ -329,8 +347,8 @@ void SdrGuiApp::update_rx_dsp()
         symbol_offset_ = static_cast<int>(best_off);
     }
 
-    const auto &src_i = use_mf_ ? mf_i_ : samples_i_;
-    const auto &src_q = use_mf_ ? mf_q_ : samples_q_;
+    const auto &src_i = use_mf_ ? mf_i_ : *base_i;
+    const auto &src_q = use_mf_ ? mf_q_ : *base_q;
     if (use_gardner_) {
         gardner_symbol_sync(src_i, src_q, cfg_.sps, timing_sync_, gardner_bn_ts_, 0.707f,
                             static_cast<size_t>(symbol_offset_), use_interp_);
@@ -431,6 +449,25 @@ void SdrGuiApp::render_sidebar()
 
     ImGui::Spacing();
     ImGui::Separator();
+    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Частота (CFO)", "Frequency (CFO)"));
+    if (ImGui::Checkbox(tr("Грубая част. синхр.", "Coarse Freq Sync"), &use_cfo_)) {
+        dsp_dirty = true;
+    }
+    if (ImGui::SliderFloat(tr("CFO (Гц)", "CFO (Hz)"), &cfo_hz_, -50000.0f, 50000.0f, "%.1f")) {
+        dsp_dirty = true;
+    }
+    if (ImGui::Button(tr("Оценить CFO (FFT)", "Estimate CFO (FFT)"), ImVec2(-1.0f, 0.0f))) {
+        const size_t win_off = (view_offset_ > 0) ? static_cast<size_t>(view_offset_) : 0;
+        const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
+        cfo_hz_ = static_cast<float>(estimate_coarse_freq_offset(
+            samples_i_, samples_q_, cfg_.sample_rate, tx_qpsk_ ? 4 : 2,
+            &cfo_spec_mag_, &cfo_spec_freqs_, win_off, win_len));
+        dsp_dirty = true;
+    }
+    ImGui::Checkbox(tr("Спектр CFO (z^M)", "CFO Spectrum (z^M)"), &show_cfo_spec_);
+
+    ImGui::Spacing();
+    ImGui::Separator();
     ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Приемник (СФ / Символы)", "Receiver (MF / Symbols)"));
     if (ImGui::Checkbox(tr("Согласованный фильтр", "Matched Filter"), &use_mf_)) {
         dsp_dirty = true;
@@ -500,8 +537,10 @@ void SdrGuiApp::render_plots()
     const ImVec2 avail = ImGui::GetContentRegionAvail();
     const float wave_h = avail.y * 0.50f;
 
-    const auto &plot_i = (use_mf_ && mf_i_.size() == samples_i_.size()) ? mf_i_ : samples_i_;
-    const auto &plot_q = (use_mf_ && mf_q_.size() == samples_q_.size()) ? mf_q_ : samples_q_;
+    const auto &raw_i = (use_cfo_ && cfo_i_.size() == samples_i_.size()) ? cfo_i_ : samples_i_;
+    const auto &raw_q = (use_cfo_ && cfo_q_.size() == samples_q_.size()) ? cfo_q_ : samples_q_;
+    const auto &plot_i = (use_mf_ && mf_i_.size() == samples_i_.size()) ? mf_i_ : raw_i;
+    const auto &plot_q = (use_mf_ && mf_q_.size() == samples_q_.size()) ? mf_q_ : raw_q;
     const auto &plot_mag = (use_mf_ && mf_mag_.size() == samples_mag_.size()) ? mf_mag_ : samples_mag_;
 
     double y_lim = 2200.0;
@@ -648,7 +687,26 @@ void SdrGuiApp::render_plots()
 
     ImGui::SameLine();
 
-    if (use_gardner_) {
+    if (show_cfo_spec_) {
+        if (ImPlot::BeginPlot(tr("Спектр CFO (z^M)", "CFO Spectrum (z^M)"), ImVec2(-1.0f, const_size))) {
+            ImPlot::SetupAxes(tr("Частота (Гц)", "Freq (Hz)"), tr("Магнитуда", "Magnitude"),
+                              ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
+            if (!cfo_spec_mag_.empty() && cfo_spec_mag_.size() == cfo_spec_freqs_.size()) {
+                ImPlotSpec spec_fft;
+                spec_fft.LineColor = ImVec4(0.30f, 0.82f, 0.98f, 0.95f);
+                spec_fft.LineWeight = 1.3f;
+                ImPlot::PlotLine("|FFT(z^M)|", cfo_spec_freqs_.data(), cfo_spec_mag_.data(),
+                                 static_cast<int>(cfo_spec_mag_.size()), spec_fft);
+
+                const double est_x = static_cast<double>(cfo_hz_);
+                ImPlotSpec spec_est;
+                spec_est.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
+                spec_est.LineWeight = 1.8f;
+                ImPlot::PlotInfLines("CFO", &est_x, 1, spec_est);
+            }
+            ImPlot::EndPlot();
+        }
+    } else if (use_gardner_) {
         const char *ted_title = show_ted_err_
             ? tr("Ошибка тайминга (Gardner TED)", "Gardner Timing Error e(n)")
             : tr("Синхронизация Гарднера (p2 * sps)", "Gardner Timing Offset (p2 * sps)");

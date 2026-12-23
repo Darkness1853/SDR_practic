@@ -15,6 +15,7 @@
   - [Practice 10 - Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto](#practice-10---symbol-sample-visualization-and-imgui-enhancements-for-adalm-pluto)
   - [Practice 11 - Receiver: Symbol Timing Synchronization (Gardner TED)](#practice-11---receiver-symbol-timing-synchronization-gardner-ted)
   - [Practice 12 - Receiver: Linear Interpolation and Drift Tracking](#practice-12---receiver-linear-interpolation-and-drift-tracking)
+  - [Practice 13 - Receiver: Coarse Frequency Synchronization (CFO)](#practice-13---receiver-coarse-frequency-synchronization-cfo)
 
 ---
 
@@ -202,6 +203,25 @@ Added linear sample interpolation and continuous drift tracking in [rx_dsp.cpp](
 
 <p align="center">
   <img src="images/practice_12_1.png" alt="Week 12 Result" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 13 - Receiver: Coarse Frequency Synchronization (CFO)
+
+<details><summary>Task Details</summary>
+
+Added FFT-based coarse carrier frequency offset (CFO) estimation and correction in [rx_dsp.cpp](../src/rx_dsp.cpp), along with controls and a `z^M` spectrum view in [sdr_gui.cpp](../gui/sdr_gui.cpp).
+
+- **Added functionality:**
+  - CFO estimation - raises signal to power `M` (2 for BPSK, 4 for QPSK), computes radix-2 FFT (`fft_radix2`), and finds the spectral peak.
+  - Frequency correction - mixes the incoming `I/Q` stream by `-f_cfo` before matched filtering.
+  - GUI visualization - `Coarse Freq Sync` toggle, `CFO (Hz)` slider, `Estimate CFO (FFT)` button, and `CFO Spectrum (z^M)` plot.
+
+<p align="center">
+  <img src="images/practice_13_1.png" alt="Week 13 Result" width="600">
 </p>
 
 </details>

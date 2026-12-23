@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 
 void apply_matched_filter(
     const std::vector<float> &in_i,
@@ -212,5 +213,138 @@ void gardner_symbol_sync(
         out.sym_idx.push_back(static_cast<float>(pos_curr));
         out.ted_error.push_back(static_cast<float>(e));
         out.timing_offset.push_back(static_cast<float>(p2 * d_sps));
+    }
+}
+
+static void fft_radix2(std::vector<std::complex<double>> &buf)
+{
+    const size_t n = buf.size();
+    if (n <= 1) {
+        return;
+    }
+
+    for (size_t i = 1, j = 0; i < n; ++i) {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) {
+            j ^= bit;
+        }
+        j ^= bit;
+        if (i < j) {
+            std::swap(buf[i], buf[j]);
+        }
+    }
+
+    const double two_pi = 2.0 * std::acos(-1.0);
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const double ang = -two_pi / static_cast<double>(len);
+        const std::complex<double> wlen(std::cos(ang), std::sin(ang));
+        for (size_t i = 0; i < n; i += len) {
+            std::complex<double> w(1.0, 0.0);
+            for (size_t j = 0; j < len / 2; ++j) {
+                const std::complex<double> u = buf[i + j];
+                const std::complex<double> v = buf[i + j + len / 2] * w;
+                buf[i + j] = u + v;
+                buf[i + j + len / 2] = u - v;
+                w *= wlen;
+            }
+        }
+    }
+}
+
+double estimate_coarse_freq_offset(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    double sample_rate,
+    int mod_order,
+    std::vector<float> *spectrum_mag,
+    std::vector<float> *spectrum_freqs,
+    size_t start,
+    size_t count)
+{
+    const size_t total = std::min(in_i.size(), in_q.size());
+    if (total == 0 || sample_rate <= 0.0 || start >= total) {
+        if (spectrum_mag) spectrum_mag->clear();
+        if (spectrum_freqs) spectrum_freqs->clear();
+        return 0.0;
+    }
+
+    const size_t avail = (count == 0) ? (total - start) : std::min(total - start, count);
+    size_t n_fft = 1;
+    while (n_fft * 2 <= avail && n_fft < 8192) {
+        n_fft *= 2;
+    }
+    if (n_fft < 64) {
+        n_fft = 64;
+    }
+
+    const int order = (mod_order >= 4) ? 4 : 2;
+    std::vector<std::complex<double>> buf(n_fft, std::complex<double>(0.0, 0.0));
+    const size_t copy_n = std::min(avail, n_fft);
+    for (size_t k = 0; k < copy_n; ++k) {
+        const std::complex<double> z(static_cast<double>(in_i[start + k]),
+                                      static_cast<double>(in_q[start + k]));
+        std::complex<double> zp = z * z;
+        if (order == 4) {
+            zp = zp * zp;
+        }
+        buf[k] = zp;
+    }
+
+    fft_radix2(buf);
+
+    if (spectrum_mag) spectrum_mag->resize(n_fft);
+    if (spectrum_freqs) spectrum_freqs->resize(n_fft);
+
+    const size_t half = n_fft / 2;
+    size_t best_shifted = 0;
+    double best_mag = -1.0;
+
+    for (size_t s = 0; s < n_fft; ++s) {
+        const size_t raw_idx = (s + half) % n_fft;
+        const double mag = std::abs(buf[raw_idx]);
+        const double freq = (static_cast<double>(s) - static_cast<double>(half)) * (sample_rate / static_cast<double>(n_fft));
+        if (spectrum_mag) (*spectrum_mag)[s] = static_cast<float>(mag);
+        if (spectrum_freqs) (*spectrum_freqs)[s] = static_cast<float>(freq / static_cast<double>(order));
+        if (mag > best_mag) {
+            best_mag = mag;
+            best_shifted = s;
+        }
+    }
+
+    const double peak_freq = (static_cast<double>(best_shifted) - static_cast<double>(half)) *
+                             (sample_rate / static_cast<double>(n_fft));
+    return peak_freq / static_cast<double>(order);
+}
+
+void apply_coarse_freq_sync(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    double freq_hz,
+    double sample_rate,
+    std::vector<float> &out_i,
+    std::vector<float> &out_q)
+{
+    const size_t n = std::min(in_i.size(), in_q.size());
+    out_i.resize(n);
+    out_q.resize(n);
+    if (n == 0 || sample_rate <= 0.0) {
+        return;
+    }
+    if (std::fabs(freq_hz) < 1e-6) {
+        std::copy_n(in_i.begin(), n, out_i.begin());
+        std::copy_n(in_q.begin(), n, out_q.begin());
+        return;
+    }
+
+    const double two_pi = 2.0 * std::acos(-1.0);
+    const double dphi = -two_pi * freq_hz / sample_rate;
+    for (size_t k = 0; k < n; ++k) {
+        const double ang = dphi * static_cast<double>(k);
+        const double c = std::cos(ang);
+        const double s = std::sin(ang);
+        const double iv = static_cast<double>(in_i[k]);
+        const double qv = static_cast<double>(in_q[k]);
+        out_i[k] = static_cast<float>(iv * c - qv * s);
+        out_q[k] = static_cast<float>(iv * s + qv * c);
     }
 }
