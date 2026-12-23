@@ -14,6 +14,7 @@
   - [Practice 9 - Matched Filter, Symbol Selection, and Eye Diagram](#practice-9---matched-filter-symbol-selection-and-eye-diagram)
   - [Practice 10 - Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto](#practice-10---symbol-sample-visualization-and-imgui-enhancements-for-adalm-pluto)
   - [Practice 11 - Receiver: Symbol Timing Synchronization (Gardner TED)](#practice-11---receiver-symbol-timing-synchronization-gardner-ted)
+  - [Practice 12 - Receiver: Linear Interpolation and Drift Tracking](#practice-12---receiver-linear-interpolation-and-drift-tracking)
 
 ---
 
@@ -182,6 +183,25 @@ Implemented symbol timing synchronization based on the Gardner Timing Error Dete
 
 <p align="center">
   <img src="images/practice_11_1.png" alt="Week 11 Result" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 12 - Receiver: Linear Interpolation and Drift Tracking
+
+<details><summary>Task Details</summary>
+
+Added linear sample interpolation and continuous drift tracking in [rx_dsp.cpp](../src/rx_dsp.cpp), plus a TED error plot in [sdr_gui.cpp](../gui/sdr_gui.cpp).
+
+- **Added functionality:**
+  - Linear interpolation - computes fractional sample values between adjacent indices (`sample_at`).
+  - Continuous wrap tracking - updates the symbol base by `+-sps` when `p2` wraps across `0` or `1`.
+  - GUI visualization - `Linear Interp` toggle and switching the TED plot between `p2 * sps` and `e(n)`.
+
+<p align="center">
+  <img src="images/practice_12_1.png" alt="Week 12 Result" width="600">
 </p>
 
 </details>

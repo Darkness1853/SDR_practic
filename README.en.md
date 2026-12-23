@@ -38,7 +38,8 @@
     - [Week 9](#week-9)
     - [Week 10](#week-10)
     - [Week 11](#week-11)
-  - [Result of WEEK-11](#result-of-week-11)
+    - [Week 12](#week-12)
+  - [Result of WEEK-12](#result-of-week-12)
   - [License](#license)
   - [Glossary](#glossary)
 
@@ -182,6 +183,7 @@ python3 test/test_success.py
 | **9** | Receiver: Matched Filter, Symbol Selection, and Eye Diagram | [practice_9](docs/practice_9) | **Done** |
 | **10** | Symbol Sample Visualization and ImGui Enhancements for Adalm-Pluto | [practice_10](docs/practice_10) | **Done** |
 | **11** | Receiver: Symbol Timing Synchronization (Gardner TED) | [practice_11](docs/practice_11) | **Done** |
+| **12** | Receiver: Linear Interpolation and Drift Tracking | [practice_12](docs/practice_12) | **Done** |
 
 ---
 
@@ -198,16 +200,20 @@ python3 test/test_success.py
 ### Week 11
 - Implemented Gardner symbol timing recovery (`gardner_symbol_sync` in [src/rx_dsp.cpp](src/rx_dsp.cpp)) with a PI loop filter (`K1`, `K2`, bandwidth `Bn * Ts`).
 - Added the `Gardner Timing Sync` toggle, `Bn * Ts` slider, and `Gardner Timing Offset (p2 * sps)` convergence plot in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
+
+### Week 12
+- Added linear sample interpolation (`sample_at` in [src/rx_dsp.cpp](src/rx_dsp.cpp)) and wrap-around base tracking across `0`/`1` for clock-drift tolerance.
+- Added `Linear Interp` checkbox and a toggle between timing offset `p2 * sps` and TED error `e(n)` in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
 - Next step: carrier frequency synchronization (Costas loop) and end-to-end transmission.
 
 ---
 
-## Result of WEEK-11
+## Result of WEEK-12
 
-- The `sdr_gui` analyzer tracks the symbol sampling instant using the Gardner TED loop and visualizes offset convergence.
+- The Gardner loop with linear interpolation drives timing error toward zero and locks onto symbol peaks.
 
 <p align="center">
-  <img src="docs/images/practice_11_1.png" alt="Result of WEEK-11" width="750">
+  <img src="docs/images/practice_12_1.png" alt="Result of WEEK-12" width="750">
 </p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 

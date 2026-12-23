@@ -119,6 +119,22 @@ size_t find_best_symbol_offset(
     return best_offset;
 }
 
+static float sample_at(const std::vector<float> &v, double pos, bool use_interp)
+{
+    if (v.empty()) {
+        return 0.0f;
+    }
+    const double max_pos = static_cast<double>(v.size() - 1);
+    const double clamped = std::clamp(pos, 0.0, max_pos);
+    if (!use_interp) {
+        return v[static_cast<size_t>(std::llround(clamped))];
+    }
+    const size_t i0 = static_cast<size_t>(std::floor(clamped));
+    const size_t i1 = std::min(i0 + 1, v.size() - 1);
+    const float frac = static_cast<float>(clamped - static_cast<double>(i0));
+    return v[i0] * (1.0f - frac) + v[i1] * frac;
+}
+
 void gardner_symbol_sync(
     const std::vector<float> &mf_i,
     const std::vector<float> &mf_q,
@@ -126,7 +142,8 @@ void gardner_symbol_sync(
     TimingSyncResult &out,
     float bn_ts,
     float zeta,
-    size_t start_offset)
+    size_t start_offset,
+    bool use_interp)
 {
     out.sym_i.clear();
     out.sym_q.clear();
@@ -158,37 +175,41 @@ void gardner_symbol_sync(
 
     double p1 = 0.0;
     double p2 = static_cast<double>(start_offset % sps) / d_sps;
-    const size_t half_sps = sps / 2;
+    double base = 0.0;
+    const double half_sps = 0.5 * d_sps;
+    const double d_n = static_cast<double>(n);
 
-    for (size_t base = 0; base + sps < n; base += sps) {
-        size_t off = static_cast<size_t>(std::llround(p2 * d_sps)) % sps;
-        size_t idx_prev = base + off;
-        size_t idx_mid = idx_prev + half_sps;
-        size_t idx_curr = idx_prev + sps;
-        if (idx_curr >= n) {
-            break;
-        }
+    while (base + p2 * d_sps + d_sps < d_n) {
+        const double pos_prev = base + p2 * d_sps;
+        const double pos_mid = pos_prev + half_sps;
+        const double pos_curr = pos_prev + d_sps;
 
-        const double i_prev = static_cast<double>(mf_i[idx_prev]) * norm;
-        const double q_prev = static_cast<double>(mf_q[idx_prev]) * norm;
-        const double i_mid = static_cast<double>(mf_i[idx_mid]) * norm;
-        const double q_mid = static_cast<double>(mf_q[idx_mid]) * norm;
-        const double i_curr = static_cast<double>(mf_i[idx_curr]) * norm;
-        const double q_curr = static_cast<double>(mf_q[idx_curr]) * norm;
+        const float raw_i_curr = sample_at(mf_i, pos_curr, use_interp);
+        const float raw_q_curr = sample_at(mf_q, pos_curr, use_interp);
+
+        const double i_prev = static_cast<double>(sample_at(mf_i, pos_prev, use_interp)) * norm;
+        const double q_prev = static_cast<double>(sample_at(mf_q, pos_prev, use_interp)) * norm;
+        const double i_mid = static_cast<double>(sample_at(mf_i, pos_mid, use_interp)) * norm;
+        const double q_mid = static_cast<double>(sample_at(mf_q, pos_mid, use_interp)) * norm;
+        const double i_curr = static_cast<double>(raw_i_curr) * norm;
+        const double q_curr = static_cast<double>(raw_q_curr) * norm;
 
         const double e = (i_curr - i_prev) * i_mid + (q_curr - q_prev) * q_mid;
         p1 = e * k1;
         p2 = p2 + p1 + e * k2;
         while (p2 >= 1.0) {
             p2 -= 1.0;
+            base += d_sps;
         }
         while (p2 < 0.0) {
             p2 += 1.0;
+            base -= d_sps;
         }
+        base += d_sps;
 
-        out.sym_i.push_back(mf_i[idx_curr]);
-        out.sym_q.push_back(mf_q[idx_curr]);
-        out.sym_idx.push_back(static_cast<float>(idx_curr));
+        out.sym_i.push_back(raw_i_curr);
+        out.sym_q.push_back(raw_q_curr);
+        out.sym_idx.push_back(static_cast<float>(pos_curr));
         out.ted_error.push_back(static_cast<float>(e));
         out.timing_offset.push_back(static_cast<float>(p2 * d_sps));
     }

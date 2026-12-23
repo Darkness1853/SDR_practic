@@ -333,7 +333,7 @@ void SdrGuiApp::update_rx_dsp()
     const auto &src_q = use_mf_ ? mf_q_ : samples_q_;
     if (use_gardner_) {
         gardner_symbol_sync(src_i, src_q, cfg_.sps, timing_sync_, gardner_bn_ts_, 0.707f,
-                            static_cast<size_t>(symbol_offset_));
+                            static_cast<size_t>(symbol_offset_), use_interp_);
         sym_i_ = timing_sync_.sym_i;
         sym_q_ = timing_sync_.sym_q;
         sym_idx_ = timing_sync_.sym_idx;
@@ -442,6 +442,14 @@ void SdrGuiApp::render_sidebar()
     if (use_gardner_) {
         if (ImGui::SliderFloat("Bn * Ts", &gardner_bn_ts_, 0.002f, 0.050f, "%.3f")) {
             dsp_dirty = true;
+        }
+        if (ImGui::Checkbox(tr("Лин. интерполяция", "Linear Interp"), &use_interp_)) {
+            dsp_dirty = true;
+        }
+        if (ImGui::Button(show_ted_err_ ? tr("График TED: Ошибка e(n)", "TED Plot: Error e(n)")
+                                        : tr("График TED: Сдвиг (p2)", "TED Plot: Offset (p2)"),
+                          ImVec2(-1.0f, 0.0f))) {
+            show_ted_err_ = !show_ted_err_;
         }
     } else {
         if (ImGui::Checkbox(tr("Авто-трекинг сдвига", "Auto-track Offset"), &auto_offset_)) {
@@ -641,11 +649,18 @@ void SdrGuiApp::render_plots()
     ImGui::SameLine();
 
     if (use_gardner_) {
-        if (ImPlot::BeginPlot(tr("Синхронизация Гарднера (p2 * sps)", "Gardner Timing Offset (p2 * sps)"),
-                              ImVec2(-1.0f, const_size))) {
-            ImPlot::SetupAxes(tr("Символ", "Symbol"), tr("Сдвиг (отсчет)", "Offset (sample)"),
-                              ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
-            ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0, static_cast<double>(cfg_.sps), ImGuiCond_Always);
+        const char *ted_title = show_ted_err_
+            ? tr("Ошибка тайминга (Gardner TED)", "Gardner Timing Error e(n)")
+            : tr("Синхронизация Гарднера (p2 * sps)", "Gardner Timing Offset (p2 * sps)");
+        if (ImPlot::BeginPlot(ted_title, ImVec2(-1.0f, const_size))) {
+            if (show_ted_err_) {
+                ImPlot::SetupAxes(tr("Символ", "Symbol"), "e(n)",
+                                  ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
+            } else {
+                ImPlot::SetupAxes(tr("Символ", "Symbol"), tr("Сдвиг (отсчет)", "Offset (sample)"),
+                                  ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
+                ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0, static_cast<double>(cfg_.sps), ImGuiCond_Always);
+            }
             if (!timing_sync_.timing_offset.empty() && !sym_idx_.empty()) {
                 auto it_start = std::lower_bound(sym_idx_.begin(), sym_idx_.end(), static_cast<float>(offset));
                 auto it_end = std::upper_bound(it_start, sym_idx_.end(), static_cast<float>(offset + count - 1));
@@ -657,11 +672,18 @@ void SdrGuiApp::render_plots()
                     for (int k = 0; k < s_count; ++k) {
                         sx[static_cast<size_t>(k)] = static_cast<float>(s_start + static_cast<size_t>(k));
                     }
-                    ImPlotSpec spec_off;
-                    spec_off.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
-                    spec_off.LineWeight = 1.6f;
-                    ImPlot::PlotLine(tr("Сдвиг (TED)", "Offset (TED)"),
-                                     sx.data(), &timing_sync_.timing_offset[s_start], s_count, spec_off);
+                    if (show_ted_err_) {
+                        ImPlotSpec spec_err;
+                        spec_err.LineColor = ImVec4(0.95f, 0.48f, 0.38f, 0.95f);
+                        spec_err.LineWeight = 1.4f;
+                        ImPlot::PlotLine("e(n)", sx.data(), &timing_sync_.ted_error[s_start], s_count, spec_err);
+                    } else {
+                        ImPlotSpec spec_off;
+                        spec_off.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
+                        spec_off.LineWeight = 1.6f;
+                        ImPlot::PlotLine(tr("Сдвиг (TED)", "Offset (TED)"),
+                                         sx.data(), &timing_sync_.timing_offset[s_start], s_count, spec_off);
+                    }
                 }
             }
             ImPlot::EndPlot();

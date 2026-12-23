@@ -49,4 +49,5 @@ void gardner_symbol_sync(
     TimingSyncResult &out,
     float bn_ts = 0.01f,
     float zeta = 0.707f,
-    size_t start_offset = 0);
+    size_t start_offset = 0,
+    bool use_interp = true);

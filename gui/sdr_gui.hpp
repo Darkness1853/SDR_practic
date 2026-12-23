@@ -81,6 +81,8 @@ private:
     bool use_mf_ = true;
     bool show_symbols_ = true;
     bool use_gardner_ = true;
+    bool use_interp_ = true;
+    bool show_ted_err_ = false;
     float gardner_bn_ts_ = 0.01f;
     bool auto_offset_ = false;
     bool eye_use_q_ = false;
