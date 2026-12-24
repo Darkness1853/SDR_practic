@@ -62,6 +62,10 @@ private:
     std::vector<float> samples_q_;
     std::vector<float> samples_mag_;
     std::vector<float> sample_idx_;
+    std::vector<float> win_x_;
+    std::vector<float> win_raw_i_;
+    std::vector<float> win_raw_q_;
+    std::vector<float> win_raw_mag_;
     std::vector<float> cfo_i_;
     std::vector<float> cfo_q_;
     std::vector<float> cfo_spec_mag_;
@@ -74,7 +78,10 @@ private:
     std::vector<float> sym_idx_;
     std::vector<float> offset_energies_;
     TimingSyncResult timing_sync_;
+    CostasResult costas_;
     SignalStats stats_{};
+    size_t dsp_win_off_ = 0;
+    size_t dsp_win_len_ = 0;
 
     char source_buf_[256] = {};
     int view_offset_ = 0;
@@ -86,6 +93,9 @@ private:
     bool use_cfo_ = true;
     bool show_cfo_spec_ = false;
     float cfo_hz_ = 0.0f;
+    bool use_costas_ = true;
+    bool show_costas_plot_ = false;
+    float costas_bw_ = 0.10f;
     bool show_symbols_ = true;
     bool use_gardner_ = true;
     bool use_interp_ = true;

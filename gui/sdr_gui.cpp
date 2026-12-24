@@ -124,6 +124,8 @@ void SdrGuiApp::rx_worker(std::string uri, double rx_freq_hz)
         }
 
         void *buffs[] = {rx_buf.data()};
+        const size_t max_file_samples = 4000000; // ~16 MB CS16
+        size_t file_samples_written = 0;
         while (rx_running_.load()) {
             if (rx_gain_dirty_.exchange(false)) {
                 dev->setGain(SOAPY_SDR_RX, 0, static_cast<double>(rx_gain_db_.load()));
@@ -135,9 +137,14 @@ void SdrGuiApp::rx_worker(std::string uri, double rx_freq_hz)
                 continue;
             }
 
-            if (out) {
+            if (out && file_samples_written < max_file_samples) {
+                const size_t to_write = std::min(static_cast<size_t>(got), max_file_samples - file_samples_written);
                 out.write(reinterpret_cast<const char *>(rx_buf.data()),
-                          static_cast<std::streamsize>(sizeof(int16_t) * 2 * got));
+                          static_cast<std::streamsize>(sizeof(int16_t) * 2 * to_write));
+                file_samples_written += to_write;
+                if (file_samples_written >= max_file_samples) {
+                    out.close();
+                }
             }
 
             rx_buffers_.fetch_add(1);
@@ -225,41 +232,36 @@ bool SdrGuiApp::load_file(const std::string &path)
     }
     in.seekg(0, std::ios::beg);
 
-    const size_t count = static_cast<size_t>(bytes) / 4;
+    const size_t total_count = static_cast<size_t>(bytes) / 4;
+    const size_t max_load_samples = 4000000;
+    const size_t count = std::min(total_count, max_load_samples);
     std::vector<int16_t> raw(count * 2);
-    if (!in.read(reinterpret_cast<char *>(raw.data()), bytes)) {
+    if (!in.read(reinterpret_cast<char *>(raw.data()), static_cast<std::streamsize>(count * 4))) {
         status_msg_ = "Ошибка чтения файла";
         return false;
     }
 
     samples_i_.resize(count);
     samples_q_.resize(count);
-    samples_mag_.resize(count);
-    sample_idx_.resize(count);
+    samples_mag_.clear();
+    sample_idx_.clear();
 
     for (size_t i = 0; i < count; ++i) {
-        const float iv = static_cast<float>(raw[2 * i]);
-        const float qv = static_cast<float>(raw[2 * i + 1]);
-        samples_i_[i] = iv;
-        samples_q_[i] = qv;
-        samples_mag_[i] = std::sqrt(iv * iv + qv * qv);
-        sample_idx_[i] = static_cast<float>(i);
+        samples_i_[i] = static_cast<float>(raw[2 * i]);
+        samples_q_[i] = static_cast<float>(raw[2 * i + 1]);
     }
 
     update_stats();
-    update_rx_dsp();
     if (count > 0) {
-        symbol_offset_ = static_cast<int>(find_best_symbol_offset(mf_i_, mf_q_, cfg_.sps));
-        update_rx_dsp();
-
         float peak_mag = 0.0f;
-        for (float m : samples_mag_) {
+        for (size_t i = 0; i < count; ++i) {
+            const float m = std::hypot(samples_i_[i], samples_q_[i]);
             peak_mag = std::max(peak_mag, m);
         }
         const float thresh = peak_mag * 0.35f;
         size_t first_burst = 0;
         for (size_t i = 0; i < count; ++i) {
-            if (samples_mag_[i] > thresh) {
+            if (std::hypot(samples_i_[i], samples_q_[i]) > thresh) {
                 first_burst = (i > 100) ? (i - 100) : 0;
                 break;
             }
@@ -271,8 +273,7 @@ bool SdrGuiApp::load_file(const std::string &path)
             &cfo_spec_mag_, &cfo_spec_freqs_,
             static_cast<size_t>(view_offset_), static_cast<size_t>(view_length_)));
         update_rx_dsp();
-        symbol_offset_ = static_cast<int>(find_best_symbol_offset(
-            mf_i_, mf_q_, cfg_.sps, static_cast<size_t>(view_offset_), static_cast<size_t>(view_length_)));
+        symbol_offset_ = static_cast<int>(find_best_symbol_offset(mf_i_, mf_q_, cfg_.sps));
         update_rx_dsp();
     }
     refit_axes_ = true;
@@ -312,31 +313,67 @@ void SdrGuiApp::update_stats()
 
 void SdrGuiApp::update_rx_dsp()
 {
-    const size_t win_off = (view_offset_ > 0) ? static_cast<size_t>(view_offset_) : 0;
-    const size_t win_len = (view_length_ > 0) ? static_cast<size_t>(view_length_) : 0;
+    const size_t total = std::min(samples_i_.size(), samples_q_.size());
+    if (total == 0) {
+        dsp_win_off_ = 0;
+        dsp_win_len_ = 0;
+        win_x_.clear();
+        win_raw_i_.clear();
+        win_raw_q_.clear();
+        win_raw_mag_.clear();
+        cfo_i_.clear();
+        cfo_q_.clear();
+        mf_i_.clear();
+        mf_q_.clear();
+        mf_mag_.clear();
+        sym_i_.clear();
+        sym_q_.clear();
+        sym_idx_.clear();
+        offset_energies_.clear();
+        timing_sync_ = TimingSyncResult{};
+        return;
+    }
 
-    estimate_coarse_freq_offset(samples_i_, samples_q_, cfg_.sample_rate, tx_qpsk_ ? 4 : 2,
-                                &cfo_spec_mag_, &cfo_spec_freqs_, win_off, win_len);
+    const size_t win_off = std::min(static_cast<size_t>(std::max(0, view_offset_)), total - 1);
+    const size_t max_len = total - win_off;
+    const size_t win_len = std::min(static_cast<size_t>(std::max(1, view_length_)), max_len);
+    dsp_win_off_ = win_off;
+    dsp_win_len_ = win_len;
 
-    const std::vector<float> *base_i = &samples_i_;
-    const std::vector<float> *base_q = &samples_q_;
+    win_x_.resize(win_len);
+    win_raw_i_.resize(win_len);
+    win_raw_q_.resize(win_len);
+    win_raw_mag_.resize(win_len);
+    for (size_t k = 0; k < win_len; ++k) {
+        const float iv = samples_i_[win_off + k];
+        const float qv = samples_q_[win_off + k];
+        win_x_[k] = static_cast<float>(win_off + k);
+        win_raw_i_[k] = iv;
+        win_raw_q_[k] = qv;
+        win_raw_mag_[k] = std::sqrt(iv * iv + qv * qv);
+    }
+
+    estimate_coarse_freq_offset(win_raw_i_, win_raw_q_, cfg_.sample_rate, tx_qpsk_ ? 4 : 2,
+                                &cfo_spec_mag_, &cfo_spec_freqs_);
+
+    const std::vector<float> *base_i = &win_raw_i_;
+    const std::vector<float> *base_q = &win_raw_q_;
     if (use_cfo_) {
-        apply_coarse_freq_sync(samples_i_, samples_q_, static_cast<double>(cfo_hz_),
+        apply_coarse_freq_sync(win_raw_i_, win_raw_q_, static_cast<double>(cfo_hz_),
                                cfg_.sample_rate, cfo_i_, cfo_q_);
         base_i = &cfo_i_;
         base_q = &cfo_q_;
     }
 
     apply_matched_filter(*base_i, *base_q, cfg_.sps, mf_i_, mf_q_);
-    const size_t n = mf_i_.size();
-    mf_mag_.resize(n);
-    for (size_t i = 0; i < n; ++i) {
+    mf_mag_.resize(win_len);
+    for (size_t i = 0; i < win_len; ++i) {
         const float iv = mf_i_[i];
         const float qv = mf_q_[i];
         mf_mag_[i] = std::sqrt(iv * iv + qv * qv);
     }
 
-    compute_offset_energies(mf_i_, mf_q_, cfg_.sps, offset_energies_, win_off, win_len);
+    compute_offset_energies(mf_i_, mf_q_, cfg_.sps, offset_energies_);
     if (auto_offset_ && !offset_energies_.empty()) {
         size_t best_off = 0;
         for (size_t off = 1; off < offset_energies_.size(); ++off) {
@@ -357,6 +394,16 @@ void SdrGuiApp::update_rx_dsp()
         sym_idx_ = timing_sync_.sym_idx;
     } else {
         sample_symbols(src_i, src_q, cfg_.sps, static_cast<size_t>(symbol_offset_), sym_i_, sym_q_, sym_idx_);
+    }
+    for (float &x : sym_idx_) {
+        x += static_cast<float>(win_off);
+    }
+    if (use_costas_) {
+        apply_costas_loop(sym_i_, sym_q_, tx_qpsk_ ? 4 : 2, costas_, costas_bw_);
+        sym_i_ = costas_.sym_i;
+        sym_q_ = costas_.sym_q;
+    } else {
+        costas_ = CostasResult{};
     }
 }
 
@@ -465,6 +512,23 @@ void SdrGuiApp::render_sidebar()
         dsp_dirty = true;
     }
     ImGui::Checkbox(tr("Спектр CFO (z^M)", "CFO Spectrum (z^M)"), &show_cfo_spec_);
+    if (ImGui::Checkbox(tr("Петля Костаса", "Costas Loop"), &use_costas_)) {
+        dsp_dirty = true;
+    }
+    if (use_costas_) {
+        if (ImGui::SliderFloat(tr("Полоса Костаса", "Costas BW"), &costas_bw_, 0.01f, 0.30f, "%.2f")) {
+            dsp_dirty = true;
+        }
+        ImGui::Checkbox(tr("Фаза Костаса", "Costas Phase"), &show_costas_plot_);
+    }
+    if (!live_mode_.load()) {
+        if (ImGui::Button(tx_qpsk_ ? tr("Режим Костаса: QPSK", "Costas Mode: QPSK")
+                                   : tr("Режим Костаса: BPSK", "Costas Mode: BPSK"),
+                          ImVec2(-1.0f, 0.0f))) {
+            tx_qpsk_ = !tx_qpsk_;
+            dsp_dirty = true;
+        }
+    }
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -532,23 +596,24 @@ void SdrGuiApp::render_plots()
 
     const int total = static_cast<int>(samples_i_.size());
     const int offset = std::clamp(view_offset_, 0, std::max(0, total - 1));
-    const int count = std::min(view_length_, std::max(0, total - offset));
+    const int count = std::min(static_cast<int>(dsp_win_len_),
+                               std::min(view_length_, std::max(0, total - offset)));
 
     const ImVec2 avail = ImGui::GetContentRegionAvail();
     const float wave_h = avail.y * 0.50f;
 
-    const auto &raw_i = (use_cfo_ && cfo_i_.size() == samples_i_.size()) ? cfo_i_ : samples_i_;
-    const auto &raw_q = (use_cfo_ && cfo_q_.size() == samples_q_.size()) ? cfo_q_ : samples_q_;
-    const auto &plot_i = (use_mf_ && mf_i_.size() == samples_i_.size()) ? mf_i_ : raw_i;
-    const auto &plot_q = (use_mf_ && mf_q_.size() == samples_q_.size()) ? mf_q_ : raw_q;
-    const auto &plot_mag = (use_mf_ && mf_mag_.size() == samples_mag_.size()) ? mf_mag_ : samples_mag_;
+    const auto &raw_i = (use_cfo_ && cfo_i_.size() == dsp_win_len_) ? cfo_i_ : win_raw_i_;
+    const auto &raw_q = (use_cfo_ && cfo_q_.size() == dsp_win_len_) ? cfo_q_ : win_raw_q_;
+    const auto &plot_i = (use_mf_ && mf_i_.size() == dsp_win_len_) ? mf_i_ : raw_i;
+    const auto &plot_q = (use_mf_ && mf_q_.size() == dsp_win_len_) ? mf_q_ : raw_q;
+    const auto &plot_mag = (use_mf_ && mf_mag_.size() == dsp_win_len_) ? mf_mag_ : win_raw_mag_;
 
     double y_lim = 2200.0;
     if (count > 0) {
         float max_abs = 100.0f;
         for (int i = 0; i < count; ++i) {
-            max_abs = std::max(max_abs, std::fabs(plot_i[static_cast<size_t>(offset + i)]));
-            max_abs = std::max(max_abs, std::fabs(plot_q[static_cast<size_t>(offset + i)]));
+            max_abs = std::max(max_abs, std::fabs(plot_i[static_cast<size_t>(i)]));
+            max_abs = std::max(max_abs, std::fabs(plot_q[static_cast<size_t>(i)]));
         }
         y_lim = static_cast<double>(max_abs) * 1.15;
     }
@@ -559,24 +624,24 @@ void SdrGuiApp::render_plots()
         ImPlot::SetupAxes(tr("Отсчет (n)", "Sample (n)"), tr("Амплитуда", "Amplitude"),
                           ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
         ImPlot::SetupAxisLimits(ImAxis_Y1, -y_lim, y_lim, fit_cond);
-        if (count > 0) {
+        if (count > 0 && win_x_.size() >= static_cast<size_t>(count)) {
             if (show_i_) {
                 ImPlotSpec spec_i;
                 spec_i.LineColor = ImVec4(0.25f, 0.75f, 1.00f, 1.00f);
                 spec_i.LineWeight = 1.3f;
-                ImPlot::PlotLine("Real (I)", &sample_idx_[offset], &plot_i[offset], count, spec_i);
+                ImPlot::PlotLine("Real (I)", win_x_.data(), plot_i.data(), count, spec_i);
             }
             if (show_q_) {
                 ImPlotSpec spec_q;
                 spec_q.LineColor = ImVec4(1.00f, 0.38f, 0.42f, 1.00f);
                 spec_q.LineWeight = 1.3f;
-                ImPlot::PlotLine("Imag (Q)", &sample_idx_[offset], &plot_q[offset], count, spec_q);
+                ImPlot::PlotLine("Imag (Q)", win_x_.data(), plot_q.data(), count, spec_q);
             }
             if (show_mag_) {
                 ImPlotSpec spec_m;
                 spec_m.LineColor = ImVec4(1.00f, 0.78f, 0.25f, 0.90f);
                 spec_m.LineWeight = 1.2f;
-                ImPlot::PlotLine("|z|", &sample_idx_[offset], &plot_mag[offset], count, spec_m);
+                ImPlot::PlotLine("|z|", win_x_.data(), plot_mag.data(), count, spec_m);
             }
             if (show_symbols_ && !sym_idx_.empty()) {
                 auto it_start = std::lower_bound(sym_idx_.begin(), sym_idx_.end(), static_cast<float>(offset));
@@ -634,7 +699,7 @@ void SdrGuiApp::render_plots()
                 }
             } else {
                 const int scatter_count = std::min(count, 20000);
-                ImPlot::PlotScatter("IQ", &plot_i[offset], &plot_q[offset], scatter_count, spec_iq);
+                ImPlot::PlotScatter("IQ", plot_i.data(), plot_q.data(), scatter_count, spec_iq);
             }
         }
         ImPlot::EndPlot();
@@ -669,7 +734,7 @@ void SdrGuiApp::render_plots()
                 ? ImVec4(1.00f, 0.45f, 0.50f, 0.35f)
                 : ImVec4(0.25f, 0.75f, 1.00f, 0.35f);
             spec_eye.LineWeight = 1.1f;
-            for (int s = offset; s + eye_len <= offset + count && traces < max_traces; s += step) {
+            for (int s = 0; s + eye_len <= count && traces < max_traces; s += step) {
                 ImPlot::PlotLine("##eye", eye_x.data(), &eye_src[static_cast<size_t>(s)], eye_len, spec_eye);
                 ++traces;
             }
@@ -703,6 +768,25 @@ void SdrGuiApp::render_plots()
                 spec_est.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.95f);
                 spec_est.LineWeight = 1.8f;
                 ImPlot::PlotInfLines("CFO", &est_x, 1, spec_est);
+            }
+            ImPlot::EndPlot();
+        }
+    } else if (show_costas_plot_ && use_costas_) {
+        if (ImPlot::BeginPlot(tr("Петля Костаса (фаза, рад)", "Costas Loop (Phase, rad)"),
+                              ImVec2(-1.0f, const_size))) {
+            ImPlot::SetupAxes(tr("Символ", "Symbol"), tr("Фаза (рад)", "Phase (rad)"),
+                              ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_None);
+            ImPlot::SetupAxisLimits(ImAxis_Y1, 0.0, 6.4, ImGuiCond_Always);
+            if (!costas_.phase_rad.empty()) {
+                const int s_count = static_cast<int>(costas_.phase_rad.size());
+                std::vector<float> sx(static_cast<size_t>(s_count));
+                for (int k = 0; k < s_count; ++k) {
+                    sx[static_cast<size_t>(k)] = static_cast<float>(k);
+                }
+                ImPlotSpec spec_ph;
+                spec_ph.LineColor = ImVec4(0.35f, 0.88f, 0.65f, 0.95f);
+                spec_ph.LineWeight = 1.5f;
+                ImPlot::PlotLine(tr("Фаза", "Phase"), sx.data(), costas_.phase_rad.data(), s_count, spec_ph);
             }
             ImPlot::EndPlot();
         }

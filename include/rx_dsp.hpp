@@ -69,3 +69,17 @@ void apply_coarse_freq_sync(
     double sample_rate,
     std::vector<float> &out_i,
     std::vector<float> &out_q);
+
+struct CostasResult {
+    std::vector<float> sym_i;
+    std::vector<float> sym_q;
+    std::vector<float> phase_rad;
+    std::vector<float> error;
+};
+
+void apply_costas_loop(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    int mod_order,
+    CostasResult &out,
+    float loop_bw = 0.10f);

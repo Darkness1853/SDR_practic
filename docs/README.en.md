@@ -16,6 +16,7 @@
   - [Practice 11 - Receiver: Symbol Timing Synchronization (Gardner TED)](#practice-11---receiver-symbol-timing-synchronization-gardner-ted)
   - [Practice 12 - Receiver: Linear Interpolation and Drift Tracking](#practice-12---receiver-linear-interpolation-and-drift-tracking)
   - [Practice 13 - Receiver: Coarse Frequency Synchronization (CFO)](#practice-13---receiver-coarse-frequency-synchronization-cfo)
+  - [Practice 14 - Receiver: Frequency Synchronization and Costas Loop](#practice-14---receiver-frequency-synchronization-and-costas-loop)
 
 ---
 
@@ -222,6 +223,25 @@ Added FFT-based coarse carrier frequency offset (CFO) estimation and correction 
 
 <p align="center">
   <img src="images/practice_13_1.png" alt="Week 13 Result" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 14 - Receiver: Frequency Synchronization and Costas Loop
+
+<details><summary>Task Details</summary>
+
+Added a `BPSK / QPSK` Costas Loop in [rx_dsp.cpp](../src/rx_dsp.cpp), switched [sdr_gui.cpp](../gui/sdr_gui.cpp) to windowed DSP processing, and added automatic device discovery in [run.sh](../run.sh).
+
+- **Added functionality:**
+  - Costas Loop - removes residual frequency and phase rotation (2 points for BPSK, 4 points for QPSK).
+  - Optimization and launch - capped `pluto1.pcm` at 4M samples and added automatic 2-PlutoSDR discovery in `run.sh`.
+  - GUI visualization - `Costas Loop` toggle, `Costas BW` slider, `QPSK / BPSK` mode switch, and phase plot.
+
+<p align="center">
+  <img src="images/practice_14_1.png" alt="Week 14 Result" width="600">
 </p>
 
 </details>

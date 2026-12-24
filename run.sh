@@ -1,14 +1,6 @@
 #!/bin/bash
 set -e
 
-if [ -z "$1" ] || [ -z "$2" ]; then
-    echo "Использование: $0 <адрес_TX> <адрес_RX>"
-    echo "Пример: $0 192.168.2.1 192.168.3.1"
-    echo "Пример: $0 usb:3.5.5 usb:6.5.5"
-    echo "Команда для просмотра SDR: SoapySDRUtil --find="driver=plutosdr""
-    exit 1
-fi
-
 PROJECT_ROOT=$(cd "$(dirname "$0")" && pwd)
 
 export LD_LIBRARY_PATH=\
@@ -30,8 +22,49 @@ normalize_uri() {
     fi
 }
 
-URI_TX=$(normalize_uri "$1")
-URI_RX=$(normalize_uri "$2")
+detect_pluto_uris() {
+    local soapy_bin="$PROJECT_ROOT/lib/SoapySDR/install/bin/SoapySDRUtil"
+    if [ ! -x "$soapy_bin" ]; then
+        soapy_bin="SoapySDRUtil"
+    fi
+    "$soapy_bin" --find="driver=plutosdr" 2>/dev/null | python3 -c '
+import sys, re
+uris = []
+for line in sys.stdin:
+    m = re.search(r"^\s*uri\s*=\s*(\S+)", line)
+    if m:
+        u = m.group(1)
+        if u not in uris:
+            uris.append(u)
+usb = [u for u in uris if u.startswith("usb:")]
+other = [u for u in uris if not u.startswith("usb:")]
+ordered = usb + other
+for u in ordered:
+    print(u)
+'
+}
+
+if [ "$#" -eq 0 ]; then
+    mapfile -t FOUND_URIS < <(detect_pluto_uris)
+    if [ "${#FOUND_URIS[@]}" -lt 2 ]; then
+        echo "Не найдено 2 устройства PlutoSDR (найдено: ${#FOUND_URIS[@]})."
+        echo "Использование: $0 [<адрес_TX> <адрес_RX>]"
+        echo "Пример: $0 192.168.2.1 192.168.3.1 или $0 6.2.5 3.2.5"
+        exit 1
+    fi
+    URI_TX="${FOUND_URIS[0]}"
+    URI_RX="${FOUND_URIS[1]}"
+    echo "[run.sh] Автопоиск PlutoSDR: TX=$URI_TX | RX=$URI_RX"
+elif [ "$#" -ge 2 ]; then
+    URI_TX=$(normalize_uri "$1")
+    URI_RX=$(normalize_uri "$2")
+else
+    echo "Использование: $0 [<адрес_TX> <адрес_RX>]"
+    echo "Без аргументов: автопоиск 2 подключенных PlutoSDR."
+    echo "Пример: $0 192.168.2.1 192.168.3.1"
+    echo "Пример: $0 6.2.5 3.2.5"
+    exit 1
+fi
 
 GUI_PID=""
 TX_PID=""

@@ -348,3 +348,72 @@ void apply_coarse_freq_sync(
         out_q[k] = static_cast<float>(iv * s + qv * c);
     }
 }
+
+void apply_costas_loop(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    int mod_order,
+    CostasResult &out,
+    float loop_bw)
+{
+    const size_t n = std::min(in_i.size(), in_q.size());
+    out.sym_i.resize(n);
+    out.sym_q.resize(n);
+    out.phase_rad.resize(n);
+    out.error.resize(n);
+    if (n == 0) {
+        return;
+    }
+
+    double sum_sq = 0.0;
+    for (size_t k = 0; k < n; ++k) {
+        const double iv = static_cast<double>(in_i[k]);
+        const double qv = static_cast<double>(in_q[k]);
+        sum_sq += iv * iv + qv * qv;
+    }
+    const double rms = std::sqrt(sum_sq / static_cast<double>(n));
+    const double norm = (rms > 1e-6) ? (1.0 / rms) : 1.0;
+
+    const double alpha = std::clamp(static_cast<double>(loop_bw), 0.005, 0.5);
+    const double beta = 0.25 * alpha * alpha;
+    const double two_pi = 2.0 * std::acos(-1.0);
+    const bool is_qpsk = (mod_order >= 4);
+
+    double phase = 0.0;
+    double freq = 0.0;
+
+    for (size_t k = 0; k < n; ++k) {
+        const double iv = static_cast<double>(in_i[k]);
+        const double qv = static_cast<double>(in_q[k]);
+        const double c = std::cos(phase);
+        const double s = std::sin(phase);
+
+        const double oi = iv * c + qv * s;
+        const double oq = -iv * s + qv * c;
+        const double ni = oi * norm;
+        const double nq = oq * norm;
+
+        double err = 0.0;
+        if (is_qpsk) {
+            const double si = (ni >= 0.0) ? 1.0 : -1.0;
+            const double sq = (nq >= 0.0) ? 1.0 : -1.0;
+            err = si * nq - sq * ni;
+        } else {
+            err = ni * nq;
+        }
+
+        freq += beta * err;
+        phase += freq + alpha * err;
+        while (phase >= two_pi) {
+            phase -= two_pi;
+        }
+        while (phase < 0.0) {
+            phase += two_pi;
+        }
+
+        out.sym_i[k] = static_cast<float>(oi);
+        out.sym_q[k] = static_cast<float>(oq);
+        out.phase_rad[k] = static_cast<float>(phase);
+        out.error[k] = static_cast<float>(err);
+    }
+}

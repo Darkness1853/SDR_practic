@@ -40,7 +40,8 @@
     - [Week 11](#week-11)
     - [Week 12](#week-12)
     - [Week 13](#week-13)
-  - [Result of WEEK-13](#result-of-week-13)
+    - [Week 14](#week-14)
+  - [Result of WEEK-14](#result-of-week-14)
   - [License](#license)
   - [Glossary](#glossary)
 
@@ -186,6 +187,7 @@ python3 test/test_success.py
 | **11** | Receiver: Symbol Timing Synchronization (Gardner TED) | [practice_11](docs/practice_11) | **Done** |
 | **12** | Receiver: Linear Interpolation and Drift Tracking | [practice_12](docs/practice_12) | **Done** |
 | **13** | Receiver: Coarse Frequency Synchronization (CFO) | [practice_13](docs/practice_13) | **Done** |
+| **14** | Receiver: Frequency Synchronization and Costas Loop | [practice_14](docs/practice_14) | **Done** |
 
 ---
 
@@ -210,16 +212,20 @@ python3 test/test_success.py
 ### Week 13
 - Implemented coarse frequency synchronization in [src/rx_dsp.cpp](src/rx_dsp.cpp): `z^M` FFT-based CFO estimation (`estimate_coarse_freq_offset`) and complex mixing correction (`apply_coarse_freq_sync`).
 - Added `Coarse Freq Sync` toggle, `CFO (Hz)` slider, `Estimate CFO (FFT)` button, and `CFO Spectrum (z^M)` plot in [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
-- Next step: Costas loop (fine carrier phase/frequency recovery) and end-to-end transmission.
+
+### Week 14
+- Implemented a `BPSK / QPSK` Costas Loop (`apply_costas_loop` in [src/rx_dsp.cpp](src/rx_dsp.cpp)) with a PI loop filter to lock carrier phase into 2 or 4 constellation clusters.
+- Added Costas controls, phase plot, windowed DSP processing, and a 4M-sample `pluto1.pcm` cap in [gui/sdr_gui.cpp](gui/sdr_gui.cpp), plus automatic PlutoSDR detection in [run.sh](run.sh).
+- Next step: end-to-end transmission and reception of text, files, and images.
 
 ---
 
-## Result of WEEK-13
+## Result of WEEK-14
 
-- The `sdr_gui` analyzer estimates CFO via FFT and compensates the carrier offset before the matched filter and Gardner loop.
+- Combining matched filtering, Gardner timing sync, coarse CFO, and Costas Loop locks the constellation without rotation.
 
 <p align="center">
-  <img src="docs/images/practice_13_1.png" alt="Result of WEEK-13" width="750">
+  <img src="docs/images/practice_14_1.png" alt="Result of WEEK-14" width="750">
 </p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 
