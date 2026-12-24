@@ -220,8 +220,8 @@ python3 test/test_success.py
 - Added Costas controls, phase plot, windowed DSP processing, and a 4M-sample `pluto1.pcm` cap in [gui/sdr_gui.cpp](gui/sdr_gui.cpp), plus automatic PlutoSDR detection in [run.sh](run.sh).
 
 ### Week 15
-- Added Barker-13 framing, length header, XOR checksum, and `--text` / `--file` transmission in [src/tx_signal.cpp](src/tx_signal.cpp) and [src/tx_main.cpp](src/tx_main.cpp).
-- Implemented bit slicing, Costas phase ambiguity resolution (`0/90/180/270`), text decoding, and `rx_decoded.bin` export in [src/rx_dsp.cpp](src/rx_dsp.cpp) and [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
+- Added Barker-13 framing, length header, 2-byte checksum (`XOR + SUM`), and live text updates in [src/tx_signal.cpp](src/tx_signal.cpp) and [src/tx_main.cpp](src/tx_main.cpp).
+- Implemented bit slicing, Costas phase ambiguity resolution (`0/90/180/270`), automatic saving of valid frames to `rx_decoded.txt`, and `Send Once` / `Hold to Send` / `Continuous TX` controls in [src/rx_dsp.cpp](src/rx_dsp.cpp) and [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
 
 ---
 
@@ -233,10 +233,6 @@ python3 test/test_success.py
   <img src="docs/images/practice_15_1.png" alt="Result of WEEK-15" width="750">
 </p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
-
-<p align="center">
-  <img src="docs/images/practice_9_1.png" alt="Week 9 Result" width="700">
-</p>
 
 ---
 
@@ -305,5 +301,53 @@ A mechanism for scheduling transmission relative to the PlutoSDR's internal hard
 <details><summary><b>Constellation and Synchronization</b></summary>
 
 An I/Q scatter plot used to evaluate modulation and reception quality. Ideally BPSK forms 2 points and QPSK forms 4 points. Because two separate PlutoSDR boards have slightly different crystal oscillators, the constellation continuously rotates until frequency and symbol synchronization are applied on the receiver.
+
+</details>
+
+<details><summary><b>Matched Filter</b></summary>
+
+A receiver filter whose impulse response matches the transmitted pulse shape (in this project, a 10-sample rectangular window). It averages out noise within each symbol and turns flat rectangular pulses into clear peaks whose tops mark the optimal symbol sampling points.
+
+</details>
+
+<details><summary><b>Eye Diagram</b></summary>
+
+A plot created by overlaying consecutive 2-symbol segments of the filtered signal on top of one another. When timing and filtering are tuned properly, a wide open "eye" (diamond-shaped for a rectangular filter) appears between transitions, showing low inter-symbol interference at the sampling instant.
+
+</details>
+
+<details><summary><b>Symbol Timing Synchronization and Gardner TED</b></summary>
+
+A feedback loop that automatically locates the optimal symbol sampling instant (the peak of each matched-filtered pulse). The Gardner Timing Error Detector evaluates timing error from three samples per symbol (previous, midpoint, and current), and a PI loop filter steers the fractional sampling offset to the center of the eye opening.
+
+</details>
+
+<details><summary><b>Linear Sample Interpolation</b></summary>
+
+Computing the signal amplitude at a fractional position between two adjacent ADC samples. Because the true symbol peak may lie between integer sample indices, linear interpolation removes integer-step quantization jitter and keeps the Gardner loop locked under small clock-rate drift.
+
+</details>
+
+<details><summary><b>Coarse Frequency Synchronization (CFO and FFT)</b></summary>
+
+Initial estimation and compensation of the carrier frequency mismatch between transmitter and receiver. Raising the complex baseband signal to power 2 (BPSK) or 4 (QPSK) strips the modulation to reveal a tone at a multiple of the offset; an FFT peak search finds that offset and mixes the stream back to baseband before matched filtering.
+
+</details>
+
+<details><summary><b>Costas Loop</b></summary>
+
+A phase-locked loop that stops residual constellation rotation and aligns carrier phase. On each symbol it measures the phase error relative to the target constellation axes (for BPSK or QPSK) and drives a loop filter so the constellation settles into 2 sharp points for BPSK or 4 sharp points for QPSK.
+
+</details>
+
+<details><summary><b>Barker-13 Preamble</b></summary>
+
+A known 13-bit synchronization sequence (1111100110101) placed at the start of every transmitted frame. Correlating received bits against Barker-13 both locates the exact start of the payload and resolves the Costas loop phase ambiguity (0, 90, 180, or 270 degrees).
+
+</details>
+
+<details><summary><b>End2end Pipeline and Checksum (CRC)</b></summary>
+
+The complete TX-to-RX data chain: the transmitter packs text into a framed burst (warmup bits, Barker-13, length header, payload bytes, and a 2-byte checksum), sends it over the air, and the receiver synchronizes, demodulates, verifies the checksum, and decodes the original text back. The checksum prevents random channel noise from being accepted as a valid message.
 
 </details>
