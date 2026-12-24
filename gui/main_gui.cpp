@@ -29,11 +29,23 @@ int main(int argc, char *argv[])
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
 
+    std::string screenshot_path;
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::string(argv[i]) == "--screenshot") {
+            screenshot_path = argv[i + 1];
+        }
+    }
+
+    Uint32 win_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+    if (screenshot_path.empty()) {
+        win_flags |= SDL_WINDOW_MAXIMIZED;
+    }
+
     SDL_Window *window = SDL_CreateWindow(
         "PlutoSDR Signal Analyzer",
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         1280, 760,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+        win_flags);
     if (!window) {
         std::cerr << "SDL_CreateWindow error: " << SDL_GetError() << std::endl;
         SDL_Quit();
@@ -61,12 +73,6 @@ int main(int argc, char *argv[])
 
     const std::string initial_source = (argc > 1) ? argv[1] : "pluto1.pcm";
     const double rx_freq = (argc > 2 && std::string(argv[2]) != "--screenshot") ? std::atof(argv[2]) : 800e6;
-    std::string screenshot_path;
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (std::string(argv[i]) == "--screenshot") {
-            screenshot_path = argv[i + 1];
-        }
-    }
     SdrGuiApp app(initial_source, rx_freq);
     app.apply_theme();
 

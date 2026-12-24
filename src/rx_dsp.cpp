@@ -157,13 +157,24 @@ void gardner_symbol_sync(
         return;
     }
 
+    double peak_amp = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double mag = std::hypot(static_cast<double>(mf_i[i]), static_cast<double>(mf_q[i]));
+        peak_amp = std::max(peak_amp, mag);
+    }
+    const double squelch = peak_amp * 0.22;
+
     double sum_sq = 0.0;
+    size_t active_n = 0;
     for (size_t i = 0; i < n; ++i) {
         const double iv = static_cast<double>(mf_i[i]);
         const double qv = static_cast<double>(mf_q[i]);
-        sum_sq += iv * iv + qv * qv;
+        if (std::hypot(iv, qv) > squelch) {
+            sum_sq += iv * iv + qv * qv;
+            ++active_n;
+        }
     }
-    const double rms = std::sqrt(sum_sq / static_cast<double>(n));
+    const double rms = (active_n > 0) ? std::sqrt(sum_sq / static_cast<double>(active_n)) : 1.0;
     const double norm = (rms > 1e-6) ? (1.0 / rms) : 1.0;
 
     const double d_sps = static_cast<double>(sps);
@@ -195,16 +206,19 @@ void gardner_symbol_sync(
         const double i_curr = static_cast<double>(raw_i_curr) * norm;
         const double q_curr = static_cast<double>(raw_q_curr) * norm;
 
-        const double e = (i_curr - i_prev) * i_mid + (q_curr - q_prev) * q_mid;
-        p1 = e * k1;
-        p2 = p2 + p1 + e * k2;
-        while (p2 >= 1.0) {
-            p2 -= 1.0;
-            base += d_sps;
-        }
-        while (p2 < 0.0) {
-            p2 += 1.0;
-            base -= d_sps;
+        double e = 0.0;
+        if (std::hypot(static_cast<double>(raw_i_curr), static_cast<double>(raw_q_curr)) > squelch) {
+            e = (i_curr - i_prev) * i_mid + (q_curr - q_prev) * q_mid;
+            p1 = e * k1;
+            p2 = p2 + p1 + e * k2;
+            while (p2 >= 1.0) {
+                p2 -= 1.0;
+                base += d_sps;
+            }
+            while (p2 < 0.0) {
+                p2 += 1.0;
+                base -= d_sps;
+            }
         }
         base += d_sps;
 
@@ -365,13 +379,24 @@ void apply_costas_loop(
         return;
     }
 
+    double peak_amp = 0.0;
+    for (size_t k = 0; k < n; ++k) {
+        const double mag = std::hypot(static_cast<double>(in_i[k]), static_cast<double>(in_q[k]));
+        peak_amp = std::max(peak_amp, mag);
+    }
+    const double squelch = peak_amp * 0.22;
+
     double sum_sq = 0.0;
+    size_t active_n = 0;
     for (size_t k = 0; k < n; ++k) {
         const double iv = static_cast<double>(in_i[k]);
         const double qv = static_cast<double>(in_q[k]);
-        sum_sq += iv * iv + qv * qv;
+        if (std::hypot(iv, qv) > squelch) {
+            sum_sq += iv * iv + qv * qv;
+            ++active_n;
+        }
     }
-    const double rms = std::sqrt(sum_sq / static_cast<double>(n));
+    const double rms = (active_n > 0) ? std::sqrt(sum_sq / static_cast<double>(active_n)) : 1.0;
     const double norm = (rms > 1e-6) ? (1.0 / rms) : 1.0;
 
     const double alpha = std::clamp(static_cast<double>(loop_bw), 0.005, 0.5);
@@ -394,21 +419,23 @@ void apply_costas_loop(
         const double nq = oq * norm;
 
         double err = 0.0;
-        if (is_qpsk) {
-            const double si = (ni >= 0.0) ? 1.0 : -1.0;
-            const double sq = (nq >= 0.0) ? 1.0 : -1.0;
-            err = si * nq - sq * ni;
-        } else {
-            err = ni * nq;
-        }
+        if (std::hypot(iv, qv) > squelch) {
+            if (is_qpsk) {
+                const double si = (ni >= 0.0) ? 1.0 : -1.0;
+                const double sq = (nq >= 0.0) ? 1.0 : -1.0;
+                err = si * nq - sq * ni;
+            } else {
+                err = ni * nq;
+            }
 
-        freq += beta * err;
-        phase += freq + alpha * err;
-        while (phase >= two_pi) {
-            phase -= two_pi;
-        }
-        while (phase < 0.0) {
-            phase += two_pi;
+            freq += beta * err;
+            phase += freq + alpha * err;
+            while (phase >= two_pi) {
+                phase -= two_pi;
+            }
+            while (phase < 0.0) {
+                phase += two_pi;
+            }
         }
 
         out.sym_i[k] = static_cast<float>(oi);
@@ -416,4 +443,138 @@ void apply_costas_loop(
         out.phase_rad[k] = static_cast<float>(phase);
         out.error[k] = static_cast<float>(err);
     }
+}
+
+void demodulate_symbols_to_bits(
+    const std::vector<float> &sym_i,
+    const std::vector<float> &sym_q,
+    int mod_order,
+    std::vector<uint8_t> &bits)
+{
+    const size_t n = std::min(sym_i.size(), sym_q.size());
+    const bool is_qpsk = (mod_order >= 4);
+    bits.clear();
+    bits.reserve(is_qpsk ? (2 * n) : n);
+
+    for (size_t k = 0; k < n; ++k) {
+        bits.push_back((sym_i[k] >= 0.0f) ? 1U : 0U);
+        if (is_qpsk) {
+            bits.push_back((sym_q[k] >= 0.0f) ? 1U : 0U);
+        }
+    }
+}
+
+static uint8_t read_byte_msb(const std::vector<uint8_t> &bits, size_t offset)
+{
+    uint8_t val = 0;
+    for (int b = 0; b < 8; ++b) {
+        val = static_cast<uint8_t>((val << 1) | (bits[offset + static_cast<size_t>(b)] & 1U));
+    }
+    return val;
+}
+
+End2EndResult decode_end2end(
+    const std::vector<float> &sym_i,
+    const std::vector<float> &sym_q,
+    int mod_order)
+{
+    End2EndResult best{};
+    const size_t n = std::min(sym_i.size(), sym_q.size());
+    if (n < 24) {
+        return best;
+    }
+
+    float peak_mag = 0.0f;
+    for (size_t k = 0; k < n; ++k) {
+        peak_mag = std::max(peak_mag, std::hypot(sym_i[k], sym_q[k]));
+    }
+    if (peak_mag < 120.0f) {
+        return best;
+    }
+    const float active_thresh = peak_mag * 0.22f;
+
+    static const uint8_t barker13[13] = {1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1};
+    const int num_rots = (mod_order >= 4) ? 4 : 2;
+    const int rot_step_deg = (mod_order >= 4) ? 90 : 180;
+    const size_t bits_per_sym = (mod_order >= 4) ? 2 : 1;
+
+    std::vector<float> rot_i(n);
+    std::vector<float> rot_q(n);
+    std::vector<uint8_t> bits;
+
+    for (int r = 0; r < num_rots; ++r) {
+        const int deg = r * rot_step_deg;
+        for (size_t k = 0; k < n; ++k) {
+            const float iv = sym_i[k];
+            const float qv = sym_q[k];
+            if (deg == 0) {
+                rot_i[k] = iv;
+                rot_q[k] = qv;
+            } else if (deg == 90) {
+                rot_i[k] = -qv;
+                rot_q[k] = iv;
+            } else if (deg == 180) {
+                rot_i[k] = -iv;
+                rot_q[k] = -qv;
+            } else {
+                rot_i[k] = qv;
+                rot_q[k] = -iv;
+            }
+        }
+
+        demodulate_symbols_to_bits(rot_i, rot_q, mod_order, bits);
+        if (bits.size() < 37) {
+            continue;
+        }
+
+        for (size_t i = 0; i + 13 <= bits.size(); ++i) {
+            const size_t sym_idx = i / bits_per_sym;
+            if (sym_idx < n && std::hypot(sym_i[sym_idx], sym_q[sym_idx]) < active_thresh) {
+                continue;
+            }
+            int corr = 0;
+            for (size_t k = 0; k < 13; ++k) {
+                corr += (bits[i + k] == barker13[k]) ? 1 : -1;
+            }
+            if (corr >= 12) {
+                End2EndResult cand{};
+                cand.found = true;
+                cand.barker_pos = static_cast<int>(i);
+                cand.barker_corr = corr;
+                cand.phase_rot_deg = deg;
+                cand.rx_bits = bits;
+
+                const size_t len_off = i + 13;
+                if (len_off + 24 <= bits.size()) {
+                    const uint8_t len = read_byte_msb(bits, len_off);
+                    const size_t pay_off = len_off + 8;
+                    const size_t crc_off = pay_off + static_cast<size_t>(len) * 8;
+                    if (len >= 1 && len <= 128 && crc_off + 16 <= bits.size()) {
+                        uint8_t calc_xor = len;
+                        uint8_t calc_sum = len;
+                        cand.payload_bytes.resize(len);
+                        for (size_t bi = 0; bi < len; ++bi) {
+                            const uint8_t bv = read_byte_msb(bits, pay_off + bi * 8);
+                            cand.payload_bytes[bi] = bv;
+                            calc_xor ^= bv;
+                            calc_sum = static_cast<uint8_t>(calc_sum + bv + bi + 1);
+                        }
+                        const uint8_t rx_xor = read_byte_msb(bits, crc_off);
+                        const uint8_t rx_sum = read_byte_msb(bits, crc_off + 8);
+                        cand.crc_ok = (calc_xor == rx_xor) && (calc_sum == rx_sum);
+                        for (uint8_t ch : cand.payload_bytes) {
+                            cand.decoded_text.push_back((ch >= 32 && ch <= 126) ? static_cast<char>(ch) : '.');
+                        }
+                        if (cand.crc_ok) {
+                            return cand;
+                        }
+                    }
+                }
+                if (!best.found || cand.barker_corr > best.barker_corr) {
+                    best = std::move(cand);
+                }
+            }
+        }
+    }
+    return best;
 }

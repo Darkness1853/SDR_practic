@@ -17,6 +17,7 @@
   - [Practice 12 - Receiver: Linear Interpolation and Drift Tracking](#practice-12---receiver-linear-interpolation-and-drift-tracking)
   - [Practice 13 - Receiver: Coarse Frequency Synchronization (CFO)](#practice-13---receiver-coarse-frequency-synchronization-cfo)
   - [Practice 14 - Receiver: Frequency Synchronization and Costas Loop](#practice-14---receiver-frequency-synchronization-and-costas-loop)
+  - [Practice 15 - End2end: Text, File, and Image Transmission & Reception](#practice-15---end2end-text-file-and-image-transmission--reception)
 
 ---
 
@@ -242,6 +243,25 @@ Added a `BPSK / QPSK` Costas Loop in [rx_dsp.cpp](../src/rx_dsp.cpp), switched [
 
 <p align="center">
   <img src="images/practice_14_1.png" alt="Week 14 Result" width="600">
+</p>
+
+</details>
+
+---
+
+### Practice 15 - End2end: Text, File, and Image Transmission & Reception
+
+<details><summary>Task Details</summary>
+
+Completed the full End2end pipeline with Barker-13 framing, bit demodulation, and payload decoding across [tx_signal.cpp](../src/tx_signal.cpp), [rx_dsp.cpp](../src/rx_dsp.cpp), [tx_main.cpp](../src/tx_main.cpp), and [sdr_gui.cpp](../gui/sdr_gui.cpp).
+
+- **Added functionality:**
+  - TX framing - 16 warmup bits, Barker-13 preamble, length header, payload (`--text` / `--file`), and XOR checksum.
+  - RX decoding - bit slicing, Costas phase ambiguity resolution (`0/90/180/270`), and CRC check.
+  - GUI controls - Barker-13 & CRC status, decoded text display, `rx_decoded.bin` export, and live text transmission.
+
+<p align="center">
+  <img src="images/practice_15_1.png" alt="Week 15 Result" width="600">
 </p>
 
 </details>

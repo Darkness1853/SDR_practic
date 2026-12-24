@@ -17,6 +17,51 @@ std::vector<uint8_t> encode_text_to_bits(const std::string &text, size_t total_b
     return bits;
 }
 
+std::vector<uint8_t> build_frame_bits(const std::vector<uint8_t> &payload, size_t total_bits)
+{
+    static const uint8_t barker13[13] = {1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1};
+    std::vector<uint8_t> frame;
+    frame.reserve(64 + payload.size() * 8);
+
+    // Warmup alternating bits so Gardner and Costas lock before Barker-13
+    for (int i = 0; i < 16; ++i) {
+        frame.push_back(static_cast<uint8_t>(i & 1));
+    }
+    for (int i = 0; i < 13; ++i) {
+        frame.push_back(barker13[i]);
+    }
+
+    const uint8_t len_byte = static_cast<uint8_t>(std::min<size_t>(payload.size(), 255));
+    uint8_t crc_xor = len_byte;
+    uint8_t crc_sum = len_byte;
+    for (int b = 7; b >= 0; --b) {
+        frame.push_back(static_cast<uint8_t>((len_byte >> b) & 1U));
+    }
+    for (size_t i = 0; i < len_byte; ++i) {
+        const uint8_t byte_val = payload[i];
+        crc_xor ^= byte_val;
+        crc_sum = static_cast<uint8_t>(crc_sum + byte_val + i + 1);
+        for (int b = 7; b >= 0; --b) {
+            frame.push_back(static_cast<uint8_t>((byte_val >> b) & 1U));
+        }
+    }
+    for (int b = 7; b >= 0; --b) {
+        frame.push_back(static_cast<uint8_t>((crc_xor >> b) & 1U));
+    }
+    for (int b = 7; b >= 0; --b) {
+        frame.push_back(static_cast<uint8_t>((crc_sum >> b) & 1U));
+    }
+
+    std::vector<uint8_t> bits(total_bits, 0);
+    if (frame.empty()) {
+        return bits;
+    }
+    for (size_t i = 0; i < total_bits; ++i) {
+        bits[i] = frame[i % frame.size()];
+    }
+    return bits;
+}
+
 std::vector<std::complex<int16_t>> modulate_bpsk(const std::vector<uint8_t> &bits, int16_t amplitude)
 {
     std::vector<std::complex<int16_t>> symbols(bits.size());
@@ -77,7 +122,8 @@ void build_tx_burst(
 {
     const size_t num_symbols = (mtu + sps - 1) / sps;
     const size_t bits_per_symbol = (mode == ModulationMode::QPSK) ? 2 : 1;
-    const auto bits = encode_text_to_bits(payload, num_symbols * bits_per_symbol);
+    const std::vector<uint8_t> payload_bytes(payload.begin(), payload.end());
+    const auto bits = build_frame_bits(payload_bytes, num_symbols * bits_per_symbol);
     const auto symbols = (mode == ModulationMode::QPSK)
         ? modulate_qpsk(bits, amplitude)
         : modulate_bpsk(bits, amplitude);

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <string>
 #include <vector>
 
 void apply_matched_filter(
@@ -83,3 +85,25 @@ void apply_costas_loop(
     int mod_order,
     CostasResult &out,
     float loop_bw = 0.10f);
+
+struct End2EndResult {
+    bool found = false;
+    bool crc_ok = false;
+    int barker_pos = -1;
+    int barker_corr = 0;
+    int phase_rot_deg = 0;
+    std::vector<uint8_t> rx_bits;
+    std::vector<uint8_t> payload_bytes;
+    std::string decoded_text;
+};
+
+void demodulate_symbols_to_bits(
+    const std::vector<float> &sym_i,
+    const std::vector<float> &sym_q,
+    int mod_order,
+    std::vector<uint8_t> &bits);
+
+End2EndResult decode_end2end(
+    const std::vector<float> &sym_i,
+    const std::vector<float> &sym_q,
+    int mod_order);

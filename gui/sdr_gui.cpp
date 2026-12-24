@@ -7,6 +7,7 @@
 #include <SoapySDR/Formats.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -71,6 +72,13 @@ void SdrGuiApp::start_live_rx(const std::string &uri, double rx_freq_hz)
     rx_total_samples_.store(0);
     rx_gain_db_.store(static_cast<float>(cfg_.rx_gain));
     rx_gain_dirty_.store(false);
+    tx_auto_ = true;
+    {
+        std::ofstream ctrl_out("/tmp/sdr_tx_ctrl");
+        if (ctrl_out) {
+            ctrl_out << "auto\n";
+        }
+    }
     live_mode_.store(true);
     rx_running_.store(true);
     {
@@ -185,6 +193,17 @@ void SdrGuiApp::sync_live_snapshot()
         return;
     }
 
+    static size_t last_rx_buffers = 0;
+    static auto last_sync = std::chrono::steady_clock::now();
+    const size_t cur_buffers = rx_buffers_.load();
+    const auto now = std::chrono::steady_clock::now();
+    if (cur_buffers == last_rx_buffers ||
+        std::chrono::duration_cast<std::chrono::milliseconds>(now - last_sync).count() < 50) {
+        return;
+    }
+    last_rx_buffers = cur_buffers;
+    last_sync = now;
+
     {
         std::lock_guard<std::mutex> lock(data_mutex_);
         if (ring_count_ == 0) {
@@ -200,14 +219,8 @@ void SdrGuiApp::sync_live_snapshot()
         }
     }
 
-    const size_t count = samples_i_.size();
-    samples_mag_.resize(count);
-    sample_idx_.resize(count);
-    for (size_t i = 0; i < count; ++i) {
-        const float iv = samples_i_[i];
-        const float qv = samples_q_[i];
-        samples_mag_[i] = std::sqrt(iv * iv + qv * qv);
-        sample_idx_[i] = static_cast<float>(i);
+    if (view_length_ > 4000 && cur_buffers <= 5) {
+        view_length_ = 4000;
     }
     update_stats();
     update_rx_dsp();
@@ -353,8 +366,12 @@ void SdrGuiApp::update_rx_dsp()
         win_raw_mag_[k] = std::sqrt(iv * iv + qv * qv);
     }
 
-    estimate_coarse_freq_offset(win_raw_i_, win_raw_q_, cfg_.sample_rate, tx_qpsk_ ? 4 : 2,
-                                &cfo_spec_mag_, &cfo_spec_freqs_);
+    const double est_cfo = estimate_coarse_freq_offset(
+        win_raw_i_, win_raw_q_, cfg_.sample_rate, tx_qpsk_ ? 4 : 2,
+        &cfo_spec_mag_, &cfo_spec_freqs_);
+    if (auto_cfo_) {
+        cfo_hz_ = static_cast<float>(est_cfo);
+    }
 
     const std::vector<float> *base_i = &win_raw_i_;
     const std::vector<float> *base_q = &win_raw_q_;
@@ -405,6 +422,22 @@ void SdrGuiApp::update_rx_dsp()
     } else {
         costas_ = CostasResult{};
     }
+    e2e_ = decode_end2end(sym_i_, sym_q_, tx_qpsk_ ? 4 : 2);
+    if (e2e_.found && e2e_.crc_ok && !e2e_.decoded_text.empty()) {
+        const size_t cur_buf = rx_buffers_.load();
+        const bool should_save = live_mode_.load()
+            ? (cur_buf != last_saved_buf_)
+            : (e2e_.decoded_text != last_saved_text_);
+        if (should_save) {
+            std::ofstream out("rx_decoded.txt", std::ios::app);
+            if (out) {
+                out << e2e_.decoded_text << std::endl;
+                last_saved_text_ = e2e_.decoded_text;
+                last_saved_buf_ = cur_buf;
+                e2e_saved_msg_ = lang_en_ ? "Auto-saved: rx_decoded.txt" : "Автосохранено: rx_decoded.txt";
+            }
+        }
+    }
 }
 
 void SdrGuiApp::render_sidebar()
@@ -446,6 +479,12 @@ void SdrGuiApp::render_sidebar()
         if (ImGui::SliderFloat(tr("Усиление RX (дБ)", "RX Gain (dB)"), &gain_ui, 0.0f, 73.0f, "%.1f")) {
             rx_gain_db_.store(gain_ui);
             rx_gain_dirty_.store(true);
+        }
+        if (ImGui::SliderFloat(tr("Усиление TX (дБ)", "TX Gain (dB)"), &tx_gain_db_, 0.0f, 89.0f, "%.1f")) {
+            std::ofstream txg_out("/tmp/sdr_tx_gain");
+            if (txg_out) {
+                txg_out << tx_gain_db_ << '\n';
+            }
         }
         if (ImGui::Button(tx_qpsk_ ? tr("Модуляция: QPSK", "Modulation: QPSK")
                                    : tr("Модуляция: BPSK", "Modulation: BPSK"),
@@ -500,7 +539,11 @@ void SdrGuiApp::render_sidebar()
     if (ImGui::Checkbox(tr("Грубая част. синхр.", "Coarse Freq Sync"), &use_cfo_)) {
         dsp_dirty = true;
     }
+    if (ImGui::Checkbox(tr("Авто-оценка CFO", "Auto CFO"), &auto_cfo_)) {
+        dsp_dirty = true;
+    }
     if (ImGui::SliderFloat(tr("CFO (Гц)", "CFO (Hz)"), &cfo_hz_, -50000.0f, 50000.0f, "%.1f")) {
+        auto_cfo_ = false;
         dsp_dirty = true;
     }
     if (ImGui::Button(tr("Оценить CFO (FFT)", "Estimate CFO (FFT)"), ImVec2(-1.0f, 0.0f))) {
@@ -579,6 +622,77 @@ void SdrGuiApp::render_sidebar()
 
     ImGui::Spacing();
     ImGui::Separator();
+    ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("End2end (Прием данных)", "End2end (RX Data)"));
+    if (live_mode_.load()) {
+        ImGui::SetNextItemWidth(175.0f);
+        ImGui::InputText("##txtext", tx_text_buf_, sizeof(tx_text_buf_));
+        ImGui::SameLine();
+        if (ImGui::Button(tr("Отправить", "Send"), ImVec2(-1.0f, 0.0f))) {
+            std::ofstream txt_out("/tmp/sdr_tx_text", std::ios::binary);
+            if (txt_out) {
+                txt_out << tx_text_buf_;
+            }
+        }
+        if (ImGui::Checkbox(tr("Авто-повтор TX", "Continuous TX"), &tx_auto_)) {
+            std::ofstream ctrl_out("/tmp/sdr_tx_ctrl");
+            if (ctrl_out) {
+                ctrl_out << (tx_auto_ ? "auto\n" : "idle\n");
+            }
+        }
+        if (tx_auto_) {
+            if (ImGui::SliderInt(tr("Период TX (буф.)", "TX Period (buf)"), &tx_every_n_, 1, 100)) {
+                std::ofstream per_out("/tmp/sdr_tx_period");
+                if (per_out) {
+                    per_out << tx_every_n_ << '\n';
+                }
+            }
+        }
+        if (ImGui::Button(tr("Отправить 1 раз", "Send Once"), ImVec2(142.0f, 0.0f))) {
+            tx_auto_ = false;
+            ++tx_once_id_;
+            std::ofstream txt_out("/tmp/sdr_tx_text", std::ios::binary);
+            if (txt_out) {
+                txt_out << tx_text_buf_;
+            }
+            std::ofstream ctrl_out("/tmp/sdr_tx_ctrl");
+            if (ctrl_out) {
+                ctrl_out << "once " << tx_once_id_ << '\n';
+            }
+        }
+        ImGui::SameLine();
+        ImGui::Button(tr("Слать (удерж.)", "Hold to Send"), ImVec2(-1.0f, 0.0f));
+        const bool held = ImGui::IsItemActive();
+        if (held != tx_hold_prev_) {
+            tx_hold_prev_ = held;
+            tx_auto_ = false;
+            if (held) {
+                std::ofstream txt_out("/tmp/sdr_tx_text", std::ios::binary);
+                if (txt_out) {
+                    txt_out << tx_text_buf_;
+                }
+            }
+            std::ofstream ctrl_out("/tmp/sdr_tx_ctrl");
+            if (ctrl_out) {
+                ctrl_out << (held ? "hold\n" : "idle\n");
+            }
+        }
+    }
+    if (e2e_.found) {
+        ImGui::Text("Barker-13: OK (%d/13, %d deg)", e2e_.barker_corr, e2e_.phase_rot_deg);
+        ImGui::Text("CRC: %s | %s: %zu", e2e_.crc_ok ? "OK" : "ERR",
+                    tr("Байт", "Bytes"), e2e_.payload_bytes.size());
+        if (!e2e_.decoded_text.empty()) {
+            ImGui::TextWrapped("%s: \"%s\"", tr("Текст", "Text"), e2e_.decoded_text.c_str());
+        }
+        if (!e2e_saved_msg_.empty()) {
+            ImGui::TextWrapped("%s", e2e_saved_msg_.c_str());
+        }
+    } else {
+        ImGui::Text("%s", tr("Barker-13: не найден", "Barker-13: not found"));
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
     ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Статистика", "Statistics"));
     ImGui::Text("%s: %zu (%.3f %s)", tr("В окне", "Samples"), samples_i_.size(),
                 static_cast<double>(samples_i_.size()) / cfg_.sample_rate, tr("с", "s"));
@@ -609,7 +723,7 @@ void SdrGuiApp::render_plots()
     const auto &plot_mag = (use_mf_ && mf_mag_.size() == dsp_win_len_) ? mf_mag_ : win_raw_mag_;
 
     double y_lim = 2200.0;
-    if (count > 0) {
+    if (count > 0 && (!live_mode_.load() || refit_axes_)) {
         float max_abs = 100.0f;
         for (int i = 0; i < count; ++i) {
             max_abs = std::max(max_abs, std::fabs(plot_i[static_cast<size_t>(i)]));
@@ -694,8 +808,28 @@ void SdrGuiApp::render_plots()
                 const size_t s_start = static_cast<size_t>(it_start - sym_idx_.begin());
                 const size_t s_end = static_cast<size_t>(it_end - sym_idx_.begin());
                 if (s_end > s_start) {
-                    const int s_count = std::min(static_cast<int>(s_end - s_start), 20000);
-                    ImPlot::PlotScatter("IQ", &sym_i_[s_start], &sym_q_[s_start], s_count, spec_iq);
+                    float sym_peak = 0.0f;
+                    for (size_t k = s_start; k < s_end; ++k) {
+                        sym_peak = std::max(sym_peak, std::hypot(sym_i_[k], sym_q_[k]));
+                    }
+                    const float sym_thresh = sym_peak * 0.22f;
+                    std::vector<float> act_i;
+                    std::vector<float> act_q;
+                    act_i.reserve(s_end - s_start);
+                    act_q.reserve(s_end - s_start);
+                    for (size_t k = s_start; k < s_end; ++k) {
+                        if (std::hypot(sym_i_[k], sym_q_[k]) > sym_thresh) {
+                            act_i.push_back(sym_i_[k]);
+                            act_q.push_back(sym_q_[k]);
+                            if (act_i.size() >= 20000) {
+                                break;
+                            }
+                        }
+                    }
+                    if (!act_i.empty()) {
+                        ImPlot::PlotScatter("IQ", act_i.data(), act_q.data(),
+                                            static_cast<int>(act_i.size()), spec_iq);
+                    }
                 }
             } else {
                 const int scatter_count = std::min(count, 20000);
@@ -709,7 +843,6 @@ void SdrGuiApp::render_plots()
 
     const float right_w = std::max(200.0f, ImGui::GetContentRegionAvail().x);
     const float eye_w = right_w * 0.60f;
-    const auto &eye_src = eye_use_q_ ? plot_q : plot_i;
     const char *eye_title = eye_use_q_
         ? tr("Глазковая диаграмма (Q)", "Eye Diagram (Q)")
         : tr("Глазковая диаграмма (I)", "Eye Diagram (I)");
@@ -723,20 +856,46 @@ void SdrGuiApp::render_plots()
         ImPlot::SetupAxisLimits(ImAxis_Y1, -y_lim, y_lim, fit_cond);
         if (count >= eye_len && eye_len > 0) {
             std::vector<float> eye_x(static_cast<size_t>(eye_len));
+            std::vector<float> eye_y(static_cast<size_t>(eye_len));
             for (int k = 0; k < eye_len; ++k) {
                 eye_x[static_cast<size_t>(k)] = static_cast<float>(k);
             }
+            float peak_iq = 0.0f;
+            for (int k = 0; k < count; ++k) {
+                peak_iq = std::max(peak_iq, std::hypot(plot_i[static_cast<size_t>(k)],
+                                                       plot_q[static_cast<size_t>(k)]));
+            }
+            const float active_thresh = peak_iq * 0.22f;
             const int step = static_cast<int>(cfg_.sps);
             const int max_traces = 120;
             int traces = 0;
             ImPlotSpec spec_eye;
             spec_eye.LineColor = eye_use_q_
-                ? ImVec4(1.00f, 0.45f, 0.50f, 0.35f)
-                : ImVec4(0.25f, 0.75f, 1.00f, 0.35f);
-            spec_eye.LineWeight = 1.1f;
+                ? ImVec4(1.00f, 0.45f, 0.50f, 0.42f)
+                : ImVec4(0.25f, 0.75f, 1.00f, 0.42f);
+            spec_eye.LineWeight = 1.15f;
+            const bool apply_phase = use_costas_ && !costas_.phase_rad.empty();
             for (int s = 0; s + eye_len <= count && traces < max_traces; s += step) {
-                ImPlot::PlotLine("##eye", eye_x.data(), &eye_src[static_cast<size_t>(s)], eye_len, spec_eye);
-                ++traces;
+                float seg_peak = 0.0f;
+                const size_t sym_pos = static_cast<size_t>(s / step);
+                const float phi = apply_phase
+                    ? costas_.phase_rad[std::min(sym_pos, costas_.phase_rad.size() - 1)]
+                    : 0.0f;
+                const float c = std::cos(phi);
+                const float sn = std::sin(phi);
+                for (int k = 0; k < eye_len; ++k) {
+                    const float iv = plot_i[static_cast<size_t>(s + k)];
+                    const float qv = plot_q[static_cast<size_t>(s + k)];
+                    const float val = apply_phase
+                        ? (eye_use_q_ ? (-iv * sn + qv * c) : (iv * c + qv * sn))
+                        : (eye_use_q_ ? qv : iv);
+                    eye_y[static_cast<size_t>(k)] = val;
+                    seg_peak = std::max(seg_peak, std::fabs(val));
+                }
+                if (seg_peak > active_thresh) {
+                    ImPlot::PlotLine("##eye", eye_x.data(), eye_y.data(), eye_len, spec_eye);
+                    ++traces;
+                }
             }
             const double markers[2] = {
                 static_cast<double>(symbol_offset_),

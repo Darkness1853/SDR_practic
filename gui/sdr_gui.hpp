@@ -79,11 +79,18 @@ private:
     std::vector<float> offset_energies_;
     TimingSyncResult timing_sync_;
     CostasResult costas_;
+    End2EndResult e2e_;
     SignalStats stats_{};
     size_t dsp_win_off_ = 0;
     size_t dsp_win_len_ = 0;
 
     char source_buf_[256] = {};
+    char tx_text_buf_[128] = "SDR_Hello";
+    std::string last_saved_text_;
+    size_t last_saved_buf_ = 0;
+    std::string e2e_saved_msg_;
+    int tx_every_n_ = 6;
+    float tx_gain_db_ = 89.0f;
     int view_offset_ = 0;
     int view_length_ = 25000;
     bool show_i_ = true;
@@ -91,6 +98,7 @@ private:
     bool show_mag_ = false;
     bool use_mf_ = true;
     bool use_cfo_ = true;
+    bool auto_cfo_ = true;
     bool show_cfo_spec_ = false;
     float cfo_hz_ = 0.0f;
     bool use_costas_ = true;
@@ -106,5 +114,8 @@ private:
     bool refit_axes_ = true;
     int symbol_offset_ = 0;
     bool tx_qpsk_ = true;
+    bool tx_auto_ = true;
+    bool tx_hold_prev_ = false;
+    long long tx_once_id_ = 0;
     bool lang_en_ = false;
 };

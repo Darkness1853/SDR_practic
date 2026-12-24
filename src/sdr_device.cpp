@@ -50,6 +50,9 @@ void configure_channel(SoapySDR::Device *dev, int direction, double sample_rate,
 {
     dev->setSampleRate(direction, 0, sample_rate);
     dev->setFrequency(direction, 0, freq_hz);
+    if (direction == SOAPY_SDR_RX) {
+        dev->setGainMode(direction, 0, false);
+    }
     dev->setGain(direction, 0, gain_db);
 }
 

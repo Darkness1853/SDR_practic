@@ -41,7 +41,8 @@
     - [Week 12](#week-12)
     - [Week 13](#week-13)
     - [Week 14](#week-14)
-  - [Result of WEEK-14](#result-of-week-14)
+    - [Week 15](#week-15)
+  - [Result of WEEK-15](#result-of-week-15)
   - [License](#license)
   - [Glossary](#glossary)
 
@@ -188,6 +189,7 @@ python3 test/test_success.py
 | **12** | Receiver: Linear Interpolation and Drift Tracking | [practice_12](docs/practice_12) | **Done** |
 | **13** | Receiver: Coarse Frequency Synchronization (CFO) | [practice_13](docs/practice_13) | **Done** |
 | **14** | Receiver: Frequency Synchronization and Costas Loop | [practice_14](docs/practice_14) | **Done** |
+| **15** | End2end: Text, File, and Image Transmission & Reception | [practice_15](docs/practice_15) | **Done** |
 
 ---
 
@@ -216,16 +218,19 @@ python3 test/test_success.py
 ### Week 14
 - Implemented a `BPSK / QPSK` Costas Loop (`apply_costas_loop` in [src/rx_dsp.cpp](src/rx_dsp.cpp)) with a PI loop filter to lock carrier phase into 2 or 4 constellation clusters.
 - Added Costas controls, phase plot, windowed DSP processing, and a 4M-sample `pluto1.pcm` cap in [gui/sdr_gui.cpp](gui/sdr_gui.cpp), plus automatic PlutoSDR detection in [run.sh](run.sh).
-- Next step: end-to-end transmission and reception of text, files, and images.
+
+### Week 15
+- Added Barker-13 framing, length header, XOR checksum, and `--text` / `--file` transmission in [src/tx_signal.cpp](src/tx_signal.cpp) and [src/tx_main.cpp](src/tx_main.cpp).
+- Implemented bit slicing, Costas phase ambiguity resolution (`0/90/180/270`), text decoding, and `rx_decoded.bin` export in [src/rx_dsp.cpp](src/rx_dsp.cpp) and [gui/sdr_gui.cpp](gui/sdr_gui.cpp).
 
 ---
 
-## Result of WEEK-14
+## Result of WEEK-15
 
-- Combining matched filtering, Gardner timing sync, coarse CFO, and Costas Loop locks the constellation without rotation.
+- The full end-to-end TX -> RX chain from bits and modulation through synchronization to decoded payload runs inside `sdr_gui`.
 
 <p align="center">
-  <img src="docs/images/practice_14_1.png" alt="Result of WEEK-14" width="750">
+  <img src="docs/images/practice_15_1.png" alt="Result of WEEK-15" width="750">
 </p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 
