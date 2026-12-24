@@ -13,3 +13,6 @@ What was done:
 <p align="center">
   <img src="../images/practice_11_1.png" alt="Week 11 Result" width="700">
 </p>
+<p align="center">
+  <img src="../images/practice_11.gif" alt="Week 11 Animation" width="700">
+</p>

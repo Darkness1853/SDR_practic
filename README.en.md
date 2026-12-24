@@ -232,6 +232,9 @@ python3 test/test_success.py
 <p align="center">
   <img src="docs/images/practice_15_1.png" alt="Result of WEEK-15" width="750">
 </p>
+<p align="center">
+  <img src="docs/images/practice_15.gif" alt="Animation of WEEK-15" width="750">
+</p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 
 ---

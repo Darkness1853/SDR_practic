@@ -150,6 +150,9 @@ Added the receiver DSP module ([rx_dsp.cpp](../src/rx_dsp.cpp)) and integrated i
 <p align="center">
   <img src="images/practice_9_1.png" alt="Week 9 Result" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_9.gif" alt="Week 9 Animation" width="600">
+</p>
 
 </details>
 
@@ -169,6 +172,9 @@ Extended the receiver DSP module ([rx_dsp.cpp](../src/rx_dsp.cpp)) and the ImGui
 <p align="center">
   <img src="images/practice_10_1.png" alt="Week 10 Result" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_10.gif" alt="Week 10 Animation" width="600">
+</p>
 
 </details>
 
@@ -186,6 +192,9 @@ Implemented symbol timing synchronization based on the Gardner Timing Error Dete
 
 <p align="center">
   <img src="images/practice_11_1.png" alt="Week 11 Result" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_11.gif" alt="Week 11 Animation" width="600">
 </p>
 
 </details>
@@ -206,6 +215,9 @@ Added linear sample interpolation and continuous drift tracking in [rx_dsp.cpp](
 <p align="center">
   <img src="images/practice_12_1.png" alt="Week 12 Result" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_12.gif" alt="Week 12 Animation" width="600">
+</p>
 
 </details>
 
@@ -224,6 +236,9 @@ Added FFT-based coarse carrier frequency offset (CFO) estimation and correction 
 
 <p align="center">
   <img src="images/practice_13_1.png" alt="Week 13 Result" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_13.gif" alt="Week 13 Animation" width="600">
 </p>
 
 </details>
@@ -244,6 +259,9 @@ Added a `BPSK / QPSK` Costas Loop in [rx_dsp.cpp](../src/rx_dsp.cpp), switched [
 <p align="center">
   <img src="images/practice_14_1.png" alt="Week 14 Result" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_14.gif" alt="Week 14 Animation" width="600">
+</p>
 
 </details>
 
@@ -262,6 +280,9 @@ Completed the full End2end pipeline with Barker-13 framing, bit demodulation, an
 
 <p align="center">
   <img src="images/practice_15_1.png" alt="Week 15 Result" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_15.gif" alt="Week 15 Animation" width="600">
 </p>
 
 </details>

@@ -897,9 +897,12 @@ void SdrGuiApp::render_plots()
                     ++traces;
                 }
             }
+            const double eye_off = (use_gardner_ && !timing_sync_.timing_offset.empty())
+                ? static_cast<double>(timing_sync_.timing_offset.back())
+                : static_cast<double>(symbol_offset_);
             const double markers[2] = {
-                static_cast<double>(symbol_offset_),
-                static_cast<double>(symbol_offset_ + step)
+                eye_off,
+                eye_off + static_cast<double>(step)
             };
             ImPlotSpec spec_mark;
             spec_mark.LineColor = ImVec4(1.00f, 0.85f, 0.20f, 0.90f);
@@ -1035,4 +1038,69 @@ void SdrGuiApp::render()
     ImGui::SameLine();
     render_plots();
     ImGui::End();
+}
+
+void SdrGuiApp::configure_view(int week_preset, int offset_override, int length_override)
+{
+    if (offset_override >= 0) {
+        view_offset_ = offset_override;
+    }
+    if (length_override > 0) {
+        view_length_ = length_override;
+    }
+    if (week_preset == 9 || week_preset == 10) {
+        use_mf_ = true;
+        show_symbols_ = true;
+        use_gardner_ = false;
+        auto_offset_ = (week_preset == 10);
+        use_cfo_ = false;
+        auto_cfo_ = false;
+        use_costas_ = false;
+        show_cfo_spec_ = false;
+        show_costas_plot_ = false;
+    } else if (week_preset == 11 || week_preset == 12) {
+        use_mf_ = true;
+        show_symbols_ = true;
+        use_gardner_ = true;
+        use_interp_ = (week_preset == 12);
+        show_ted_err_ = (week_preset == 12);
+        use_cfo_ = false;
+        auto_cfo_ = false;
+        use_costas_ = false;
+        show_cfo_spec_ = false;
+        show_costas_plot_ = false;
+    } else if (week_preset == 13) {
+        use_mf_ = true;
+        show_symbols_ = true;
+        use_gardner_ = true;
+        use_interp_ = true;
+        use_cfo_ = true;
+        auto_cfo_ = true;
+        show_cfo_spec_ = true;
+        use_costas_ = false;
+        show_costas_plot_ = false;
+    } else if (week_preset == 14) {
+        use_mf_ = true;
+        show_symbols_ = true;
+        use_gardner_ = true;
+        use_interp_ = true;
+        use_cfo_ = true;
+        auto_cfo_ = true;
+        show_cfo_spec_ = false;
+        use_costas_ = true;
+        show_costas_plot_ = true;
+    } else if (week_preset == 15) {
+        use_mf_ = true;
+        show_symbols_ = true;
+        use_gardner_ = true;
+        use_interp_ = true;
+        use_cfo_ = true;
+        auto_cfo_ = true;
+        show_cfo_spec_ = false;
+        use_costas_ = true;
+        show_costas_plot_ = false;
+        show_ted_err_ = false;
+    }
+    refit_axes_ = true;
+    update_rx_dsp();
 }

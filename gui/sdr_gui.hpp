@@ -27,6 +27,7 @@ public:
     void apply_theme();
     void render();
     bool load_file(const std::string &path);
+    void configure_view(int week_preset, int offset_override, int length_override);
 
 private:
     void start_live_rx(const std::string &uri, double rx_freq_hz);

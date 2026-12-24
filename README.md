@@ -199,6 +199,9 @@ python3 test/test_success.py
 <p align="center">
   <img src="docs/images/practice_15_1.png" alt="Результат работы WEEK-15" width="750">
 </p>
+<p align="center">
+  <img src="docs/images/practice_15.gif" alt="Анимация работы WEEK-15" width="750">
+</p>
 
 - Настроены фильтрация принятого сигнала и выбор символьных отсчетов на реальной записи `pluto1.pcm` в графическом анализаторе `sdr_gui`.
 - Все отчёты, графики и результаты вынесены в [docs/README.md](docs/README.md).

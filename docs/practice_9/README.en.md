@@ -15,3 +15,6 @@ What was done:
 <p align="center">
   <img src="../images/practice_9_1.png" alt="Week 9 Result" width="700">
 </p>
+<p align="center">
+  <img src="../images/practice_9.gif" alt="Week 9 Animation" width="700">
+</p>

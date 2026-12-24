@@ -14,3 +14,6 @@
 <p align="center">
   <img src="../images/practice_14_1.png" alt="Результат недели 14" width="700">
 </p>
+<p align="center">
+  <img src="../images/practice_14.gif" alt="Анимация недели 14" width="700">
+</p>

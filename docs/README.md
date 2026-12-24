@@ -135,6 +135,10 @@
 
 Удалось добавить в передатчик ([tx_signal.cpp](../src/tx_signal.cpp), [tx_main.cpp](../src/tx_main.cpp)) модуляцию QPSK и переключение `BPSK / QPSK` на лету, сделать ползунок усиления RX и смену языка `RU / EN` в [sdr_gui.cpp](../gui/sdr_gui.cpp), а также поправить запуск на разных прошивках PlutoSDR.
 
+<p align="center">
+  <img src="images/lab8.gif" alt="Просто картинка" width="600">
+</p>
+
 </details>
 
 ---
@@ -152,6 +156,9 @@
 
 <p align="center">
   <img src="images/practice_9_1.png" alt="Результат недели 9" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_9.gif" alt="Анимация недели 9" width="600">
 </p>
 
 </details>
@@ -172,6 +179,9 @@
 <p align="center">
   <img src="images/practice_10_1.png" alt="Результат недели 10" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_10.gif" alt="Анимация недели 10" width="600">
+</p>
 
 </details>
 
@@ -189,6 +199,9 @@
 
 <p align="center">
   <img src="images/practice_11_1.png" alt="Результат недели 11" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_11.gif" alt="Анимация недели 11" width="600">
 </p>
 
 </details>
@@ -209,6 +222,9 @@
 <p align="center">
   <img src="images/practice_12_1.png" alt="Результат недели 12" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_12.gif" alt="Анимация недели 12" width="600">
+</p>
 
 </details>
 
@@ -227,6 +243,9 @@
 
 <p align="center">
   <img src="images/practice_13_1.png" alt="Результат недели 13" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_13.gif" alt="Анимация недели 13" width="600">
 </p>
 
 </details>
@@ -247,6 +266,9 @@
 <p align="center">
   <img src="images/practice_14_1.png" alt="Результат недели 14" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_14.gif" alt="Анимация недели 14" width="600">
+</p>
 
 </details>
 
@@ -265,6 +287,9 @@
 
 <p align="center">
   <img src="images/practice_15_1.png" alt="Результат недели 15" width="600">
+</p>
+<p align="center">
+  <img src="images/practice_15.gif" alt="Анимация недели 15" width="600">
 </p>
 
 </details>

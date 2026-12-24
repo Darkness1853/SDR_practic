@@ -30,9 +30,19 @@ int main(int argc, char *argv[])
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
 
     std::string screenshot_path;
+    int week_preset = 0;
+    int offset_override = -1;
+    int length_override = 0;
     for (int i = 1; i + 1 < argc; ++i) {
-        if (std::string(argv[i]) == "--screenshot") {
-            screenshot_path = argv[i + 1];
+        const std::string a = argv[i];
+        if (a == "--screenshot") {
+            screenshot_path = argv[++i];
+        } else if (a == "--week") {
+            week_preset = std::atoi(argv[++i]);
+        } else if (a == "--offset") {
+            offset_override = std::atoi(argv[++i]);
+        } else if (a == "--length") {
+            length_override = std::atoi(argv[++i]);
         }
     }
 
@@ -72,9 +82,12 @@ int main(int argc, char *argv[])
     ImGui_ImplOpenGL3_Init("#version 130");
 
     const std::string initial_source = (argc > 1) ? argv[1] : "pluto1.pcm";
-    const double rx_freq = (argc > 2 && std::string(argv[2]) != "--screenshot") ? std::atof(argv[2]) : 800e6;
+    const double rx_freq = (argc > 2 && argv[2][0] != '-') ? std::atof(argv[2]) : 800e6;
     SdrGuiApp app(initial_source, rx_freq);
     app.apply_theme();
+    if (week_preset > 0 || offset_override >= 0 || length_override > 0) {
+        app.configure_view(week_preset, offset_override, length_override);
+    }
 
     bool running = true;
     int frame_idx = 0;
