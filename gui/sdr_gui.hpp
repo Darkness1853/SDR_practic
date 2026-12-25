@@ -118,5 +118,6 @@ private:
     bool tx_auto_ = true;
     bool tx_hold_prev_ = false;
     long long tx_once_id_ = 0;
+    bool scroll_e2e_ = false;
     bool lang_en_ = false;
 };

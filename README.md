@@ -202,6 +202,9 @@ python3 test/test_success.py
 <p align="center">
   <img src="docs/images/practice_15.gif" alt="Анимация работы WEEK-15" width="750">
 </p>
+<p align="center">
+  <img src="docs/images/practice_15_end2end.gif" alt="Анимация End2end приема слова в rx_decoded.txt" width="750">
+</p>
 
 - Настроены фильтрация принятого сигнала и выбор символьных отсчетов на реальной записи `pluto1.pcm` в графическом анализаторе `sdr_gui`.
 - Все отчёты, графики и результаты вынесены в [docs/README.md](docs/README.md).

@@ -17,3 +17,6 @@
 <p align="center">
   <img src="../images/practice_15.gif" alt="Анимация недели 15" width="700">
 </p>
+<p align="center">
+  <img src="../images/practice_15_end2end.gif" alt="Анимация End2end приема слова в rx_decoded.txt" width="700">
+</p>

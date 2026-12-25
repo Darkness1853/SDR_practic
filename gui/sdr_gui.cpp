@@ -698,6 +698,10 @@ void SdrGuiApp::render_sidebar()
                 static_cast<double>(samples_i_.size()) / cfg_.sample_rate, tr("с", "s"));
     ImGui::Text("I: min %.0f | max %.0f | RMS %.1f", stats_.i_min, stats_.i_max, stats_.i_rms);
     ImGui::Text("Q: min %.0f | max %.0f | RMS %.1f", stats_.q_min, stats_.q_max, stats_.q_rms);
+    if (scroll_e2e_) {
+        ImGui::SetScrollHereY(1.0f);
+        scroll_e2e_ = false;
+    }
 
     ImGui::EndChild();
 }
@@ -1100,6 +1104,7 @@ void SdrGuiApp::configure_view(int week_preset, int offset_override, int length_
         use_costas_ = true;
         show_costas_plot_ = false;
         show_ted_err_ = false;
+        scroll_e2e_ = true;
     }
     refit_axes_ = true;
     update_rx_dsp();

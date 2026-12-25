@@ -17,3 +17,6 @@ What was done:
 <p align="center">
   <img src="../images/practice_15.gif" alt="Week 15 Animation" width="700">
 </p>
+<p align="center">
+  <img src="../images/practice_15_end2end.gif" alt="End2end Word Reception into rx_decoded.txt" width="700">
+</p>

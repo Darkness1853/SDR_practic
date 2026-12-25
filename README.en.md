@@ -235,6 +235,9 @@ python3 test/test_success.py
 <p align="center">
   <img src="docs/images/practice_15.gif" alt="Animation of WEEK-15" width="750">
 </p>
+<p align="center">
+  <img src="docs/images/practice_15_end2end.gif" alt="End2end Word Reception into rx_decoded.txt" width="750">
+</p>
 - Detailed reports and plots are available in [docs/README.en.md](docs/README.en.md).
 
 ---

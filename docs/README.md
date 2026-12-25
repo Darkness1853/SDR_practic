@@ -291,5 +291,8 @@
 <p align="center">
   <img src="images/practice_15.gif" alt="Анимация недели 15" width="600">
 </p>
+<p align="center">
+  <img src="images/practice_15_end2end.gif" alt="Анимация End2end приема слова в rx_decoded.txt" width="600">
+</p>
 
 </details>
