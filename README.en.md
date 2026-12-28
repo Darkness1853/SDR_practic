@@ -26,6 +26,7 @@
 - [Educational / Industrial Practice - SDR (2026-2027)](#educational--industrial-practice---sdr-2026-2027)
   - [Table of Contents](#table-of-contents)
   - [Project Structure](#project-structure)
+  - [Quick Start (Prebuilt App)](#quick-start-prebuilt-app)
   - [Build and Run](#build-and-run)
     - [1. Requirements and Dependencies](#1-requirements-and-dependencies)
     - [2. Cloning and Submodules](#2-cloning-and-submodules)
@@ -61,6 +62,7 @@ SDR_practic/
 ├── CMakeLists.txt
 ├── LICENSE
 ├── build_libs.sh
+├── package.sh
 ├── run.sh
 ├── README.md
 └── README.en.md
@@ -70,11 +72,37 @@ SDR_practic/
 * **`gui/`** - live signal analyzer built with Dear ImGui + ImPlot (`sdr_gui`).
 * **`include/`** - header files with configuration and module interfaces.
 * **`lib/`** - third-party libraries and submodules (`SoapySDR`, `SoapyPlutoSDR`, `libiio`, `libad9361-iio`).
-* **`src/`** - C++ source files (`tx_main.cpp`, `rx_main.cpp`, `sdr_device.cpp`, `tx_signal.cpp`).
-* **`test/`** - Python scripts for signal verification and plotting.
+* **`src/`** - C++ source files (`tx_main.cpp`, `rx_main.cpp`, `sdr_device.cpp`, `tx_signal.cpp`, `rx_dsp.cpp`).
+* **`test/`** - Python scripts and compact real over-the-air test captures (`sample_qpsk.pcm`, `sample_bpsk.pcm`).
 * **`CMakeLists.txt`** - main CMake build configuration.
 * **`build_libs.sh`** - script that builds `lib/` dependencies into local `install/` directories.
-* **`run.sh`** - unified launcher for simultaneous TX and RX (`./run.sh <tx_uri> <rx_uri>`).
+* **`package.sh`** - script that packages `dist/plutosdr-linux-x86_64.tar.gz`.
+* **`run.sh`** - unified launcher for simultaneous TX and RX (`./run.sh` or `./run.sh <tx_uri> <rx_uri>`).
+
+---
+
+## Quick Start (Prebuilt App)
+
+If you want to test without compiling from source, download `plutosdr-linux-x86_64.tar.gz` from **Releases** or **Actions -> Artifacts** (Linux x86_64):
+
+```bash
+tar -xzf plutosdr-linux-x86_64.tar.gz
+cd plutosdr-linux-x86_64
+
+# 1. Offline test without PlutoSDR hardware (opens QPSK capture with "SDR_Hello"):
+./sdr_gui
+
+# 2. Offline BPSK test:
+./sdr_gui samples/sample_bpsk.pcm --week 15 --bpsk --offset 2808 --length 4390
+
+# 3. Live run with two connected ADALM-Pluto boards (auto-detects USB URIs):
+./run.sh
+```
+
+If runtime SDL2/USB libraries are missing on your system:
+```bash
+sudo apt install -y libsdl2-2.0-0 libusb-1.0-0 libgl1
+```
 
 ---
 
@@ -148,27 +176,36 @@ SoapySDRUtil --find="driver=plutosdr"
 iio_info -s
 ```
 
-Run transmitter and receiver together via [run.sh](run.sh), passing both device addresses (IP or USB URI):
+Run transmitter and receiver together via [run.sh](run.sh). With no arguments it auto-detects two USB PlutoSDRs, or you can pass both device addresses explicitly (IP or USB URI):
 
 ```bash
+# Auto-detect 2 PlutoSDRs:
+./run.sh
+
+# Explicit URIs:
 ./run.sh 192.168.2.1 192.168.3.1
-# or over USB:
 ./run.sh 3.2.5 6.2.5
 ```
 
 ---
 
-### 6. Visualizing Received Samples
+### 6. Visualizing Received Samples and Offline Testing
 
-Received samples are saved to binary file `pluto1.pcm` (**CS16** format - interleaved 16-bit signed integers `Real (I)` and `Imag (Q)`).
-
-You can inspect the signal with the ImGui analyzer (`sdr_gui`) or the Python script [test/test_success.py](test/test_success.py):
+Received samples are saved to `pluto1.pcm` (**CS16** format - interleaved 16-bit signed integers `Real (I)` and `Imag (Q)`). For testing without hardware, real over-the-air captures [test/sample_qpsk.pcm](test/sample_qpsk.pcm) and [test/sample_bpsk.pcm](test/sample_bpsk.pcm) are included:
 
 ```bash
+# Open real QPSK test capture ("SDR_Hello"):
+./build/sdr_gui test/sample_qpsk.pcm --week 15 --offset 3466 --length 4390
+
+# Open real BPSK test capture ("SDR_Hello"):
+./build/sdr_gui test/sample_bpsk.pcm --week 15 --bpsk --offset 2808 --length 4390
+
+# Or inspect your own capture / Python plot:
 ./build/sdr_gui pluto1.pcm
-# or with Python:
 python3 test/test_success.py
 ```
+
+To build the portable archive `dist/plutosdr-linux-x86_64.tar.gz` locally, run `./package.sh`.
 
 ---
 
