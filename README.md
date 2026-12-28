@@ -206,6 +206,11 @@ python3 test/test_success.py
   <img src="docs/images/practice_15_bpsk.png" alt="Результат работы WEEK-15 в режиме BPSK (2 точки на оси I)" width="750">
 </p>
 
+<p align="center">
+  <img src="docs/images/image.png" alt="" width="750">
+</p>
+
+- Получаемые сообщения (текст) записываем в файл rx_decoded.txt.
 - Настроены фильтрация принятого сигнала и выбор символьных отсчетов на реальной записи `pluto1.pcm` в графическом анализаторе `sdr_gui`.
 
 ---

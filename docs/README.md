@@ -295,4 +295,9 @@
   <img src="images/practice_15_bpsk.png" alt="Результат недели 15 в режиме BPSK (2 точки на оси I)" width="600">
 </p>
 
+<p align="center">
+  <img src="docs/images/image.png" alt="" width="750">
+</p>
+
+- Получаемые сообщения (текст) записываем в файл rx_decoded.txt.
 </details>
