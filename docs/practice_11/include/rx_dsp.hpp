@@ -1,0 +1,52 @@
+#pragma once
+
+#include <cstddef>
+#include <vector>
+
+void apply_matched_filter(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    size_t sps,
+    std::vector<float> &out_i,
+    std::vector<float> &out_q);
+
+void sample_symbols(
+    const std::vector<float> &in_i,
+    const std::vector<float> &in_q,
+    size_t sps,
+    size_t offset,
+    std::vector<float> &sym_i,
+    std::vector<float> &sym_q,
+    std::vector<float> &sym_idx);
+
+void compute_offset_energies(
+    const std::vector<float> &mf_i,
+    const std::vector<float> &mf_q,
+    size_t sps,
+    std::vector<float> &energies,
+    size_t start = 0,
+    size_t count = 0);
+
+size_t find_best_symbol_offset(
+    const std::vector<float> &mf_i,
+    const std::vector<float> &mf_q,
+    size_t sps,
+    size_t start = 0,
+    size_t count = 0);
+
+struct TimingSyncResult {
+    std::vector<float> sym_i;
+    std::vector<float> sym_q;
+    std::vector<float> sym_idx;
+    std::vector<float> ted_error;
+    std::vector<float> timing_offset;
+};
+
+void gardner_symbol_sync(
+    const std::vector<float> &mf_i,
+    const std::vector<float> &mf_q,
+    size_t sps,
+    TimingSyncResult &out,
+    float bn_ts = 0.01f,
+    float zeta = 0.707f,
+    size_t start_offset = 0);

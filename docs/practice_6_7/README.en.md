@@ -14,9 +14,9 @@ Added functionality:
 ## Result
 
 <p align="center">
-  <img src="../images/practice_6_1.png" alt="Waveform" width="500">
+  <img src="../images/practice_6_1.png" alt="sdr_gui live view: I/Q waveform and constellation (1)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_6_2.png" alt="Constellation" width="500">
+  <img src="../images/practice_6_2.png" alt="sdr_gui live view: I/Q waveform and constellation (2)" width="500">
 </p>

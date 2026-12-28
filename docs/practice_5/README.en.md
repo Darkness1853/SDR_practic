@@ -12,17 +12,17 @@ Added functionality:
 ## Result
 
 <p align="center">
-  <img src="../images/practice_5_1.png" alt="Plot 1" width="500">
+  <img src="../images/practice_5_1.png" alt="Full overview of received IQ samples (2 SDRs)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_5_2.jpg" alt="Plot 2" width="500">
+  <img src="../images/practice_5_2.jpg" alt="Zoomed I/Q pulse burst plot (1)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_5_3.jpg" alt="Plot 3" width="500">
+  <img src="../images/practice_5_3.jpg" alt="Zoomed I/Q pulse burst plot (2)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_5_4.jpg" alt="Plot 4" width="500">
+  <img src="../images/practice_5_4.jpg" alt="Zoomed I/Q pulse burst plot (3)" width="500">
 </p>

@@ -9,11 +9,11 @@
 - Прием и демодуляция WFM-сигнала - устройство настраивается на выбранную частоту, принимает радиопоток, фильтрует нужный канал, демодулирует сигнал и выводит звук на аудиовыход.
 
 <p align="center">
-  <img src="../images/practice_1.png" alt="Просто картинка" width="500">
+  <img src="../images/practice_1.png" alt="Схема GNU Radio WFM-приёмника" width="500">
 </p>
 
 ## Результат
 
 <p align="center">
-  <img src="../images/practice_1_2.jpg" alt="Просто картинка" width="500">
+  <img src="../images/practice_1_2.jpg" alt="Спектр FM-диапазона и приём сигнала" width="500">
 </p>

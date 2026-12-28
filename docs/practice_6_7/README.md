@@ -14,9 +14,9 @@
 ## Результат
 
 <p align="center">
-  <img src="../images/practice_6_1.png" alt="Просто картинка" width="500">
+  <img src="../images/practice_6_1.png" alt="Интерфейс sdr_gui: осциллограмма I/Q и созвездие (1)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_6_2.png" alt="Просто картинка" width="500">
+  <img src="../images/practice_6_2.png" alt="Интерфейс sdr_gui: осциллограмма I/Q и созвездие (2)" width="500">
 </p>
