@@ -48,7 +48,7 @@
 <details><summary>Задание</summary>
 
 - **Цель:** сборка приёмника для высокочастотного диапазона и спектральный анализ активности реальных радиосигналов.
-- **Результат:** приёмник настроен на частоту 2.437 ГГц (6-й канал Wi-Fi). Построен водопадный спектр (Waterfall Sink), на котором фиксируются всплески энергии пакетов данных при приближении передающего устройства.
+- **Результат:** приёмник настроен на частоту 2.412 ГГц (1-й канал Wi-Fi). Построен водопадный спектр (Waterfall Sink), на котором фиксируются всплески энергии пакетов данных при приближении передающего устройства.
 
 <p align="center">
   <img src="images/practice_2_1.png" alt="Спектр Wi-Fi сигнала" width="600">
@@ -88,16 +88,16 @@
 - **Добавленная функциональность:** раздельный запуск TX и RX на двух устройствах, привязка передачи импульсов к аппаратным меткам времени с опережением и непрерывная потоковая запись принятых IQ-отсчетов в файл.
 
 <p align="center">
-  <img src="images/practice_5_1.png" alt="Просто картинка" width="600">
+  <img src="images/practice_5_1.png" alt="Общий график принятых IQ-отсчетов (2 SDR)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_5_2.jpg" alt="Просто картинка" width="600">
+  <img src="images/practice_5_2.jpg" alt="Увеличенный участок пачки импульсов I/Q (1)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_5_3.jpg" alt="Просто картинка" width="600">
+  <img src="images/practice_5_3.jpg" alt="Увеличенный участок пачки импульсов I/Q (2)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_5_4.jpg" alt="Просто картинка" width="600">
+  <img src="images/practice_5_4.jpg" alt="Увеличенный участок пачки импульсов I/Q (3)" width="600">
 </p>
 
 </details>
@@ -119,10 +119,10 @@
 
 
 <p align="center">
-  <img src="images/practice_6_1.png" alt="Просто картинка" width="600">
+  <img src="images/practice_6_1.png" alt="Интерфейс sdr_gui: осциллограмма I/Q и созвездие (1)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_6_2.png" alt="Просто картинка" width="600">
+  <img src="images/practice_6_2.png" alt="Интерфейс sdr_gui: осциллограмма I/Q и созвездие (2)" width="600">
 </p>
 
 </details>
@@ -136,7 +136,7 @@
 Удалось добавить в передатчик ([tx_signal.cpp](../src/tx_signal.cpp), [tx_main.cpp](../src/tx_main.cpp)) модуляцию QPSK и переключение `BPSK / QPSK` на лету, сделать ползунок усиления RX и смену языка `RU / EN` в [sdr_gui.cpp](../gui/sdr_gui.cpp), а также поправить запуск на разных прошивках PlutoSDR.
 
 <p align="center">
-  <img src="images/lab8.gif" alt="Просто картинка" width="600">
+  <img src="images/lab8.gif" alt="Анимация работы передатчика (неделя 8)" width="600">
 </p>
 
 </details>
@@ -283,7 +283,7 @@
 - **Добавленная функциональность:**
   - Кадрирование на TX - 16 выравнивающих бит, Баркер-13, байт длины, данные (`--text` / `--file`) и контрольная сумма XOR.
   - Декодирование на RX - демодуляция символов в биты, снятие фазовой неоднозначности (`0/90/180/270`), проверка CRC.
-  - Визуализация в GUI - статус Баркера-13 и CRC, принятый текст, сохранение в `rx_decoded.bin` и отправка текста в Live-режиме.
+  - Визуализация в GUI - статус Баркера-13 и CRC, принятый текст, автосохранение в `rx_decoded.txt` и отправка текста в Live-режиме.
 
 <p align="center">
   <img src="images/practice_15_1.png" alt="Результат недели 15" width="600">
@@ -292,7 +292,7 @@
   <img src="images/practice_15.gif" alt="Анимация недели 15" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_15_end2end.gif" alt="Анимация End2end приема слова в rx_decoded.txt" width="600">
+  <img src="images/practice_15_bpsk.png" alt="Результат недели 15 в режиме BPSK (2 точки на оси I)" width="600">
 </p>
 
 </details>

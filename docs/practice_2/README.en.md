@@ -2,10 +2,10 @@
 
 # Practice 2 - GNU Radio. Building a Radio Receiver and Transmitter
 
-Tuned the SDR to the 2.4 GHz Wi-Fi band (2437 MHz) and visualized traffic using a Waterfall plot.
+Tuned the SDR to the 2.4 GHz Wi-Fi band (2412 MHz, channel 1) and visualized traffic using a Waterfall plot.
 
 Added functionality:
-- Wi-Fi spectrum analysis - the receiver tunes to 2437 MHz and displays signal energy across frequency and time on a Waterfall diagram, capturing packet transmission bursts.
+- Wi-Fi spectrum analysis - the receiver tunes to 2412 MHz and displays signal energy across frequency and time on a Waterfall diagram, capturing packet transmission bursts.
 
 ## Result
 

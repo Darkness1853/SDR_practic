@@ -33,16 +33,19 @@ int main(int argc, char *argv[])
     int week_preset = 0;
     int offset_override = -1;
     int length_override = 0;
-    for (int i = 1; i + 1 < argc; ++i) {
+    bool force_bpsk = false;
+    for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
-        if (a == "--screenshot") {
+        if (a == "--screenshot" && i + 1 < argc) {
             screenshot_path = argv[++i];
-        } else if (a == "--week") {
+        } else if (a == "--week" && i + 1 < argc) {
             week_preset = std::atoi(argv[++i]);
-        } else if (a == "--offset") {
+        } else if (a == "--offset" && i + 1 < argc) {
             offset_override = std::atoi(argv[++i]);
-        } else if (a == "--length") {
+        } else if (a == "--length" && i + 1 < argc) {
             length_override = std::atoi(argv[++i]);
+        } else if (a == "--bpsk") {
+            force_bpsk = true;
         }
     }
 
@@ -85,8 +88,8 @@ int main(int argc, char *argv[])
     const double rx_freq = (argc > 2 && argv[2][0] != '-') ? std::atof(argv[2]) : 800e6;
     SdrGuiApp app(initial_source, rx_freq);
     app.apply_theme();
-    if (week_preset > 0 || offset_override >= 0 || length_override > 0) {
-        app.configure_view(week_preset, offset_override, length_override);
+    if (week_preset > 0 || offset_override >= 0 || length_override > 0 || force_bpsk) {
+        app.configure_view(week_preset, offset_override, length_override, force_bpsk);
     }
 
     bool running = true;

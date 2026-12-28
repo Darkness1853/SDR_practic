@@ -190,7 +190,7 @@ python3 test/test_success.py
 
 ### Неделя 15
 - В [src/tx_signal.cpp](src/tx_signal.cpp) и [src/tx_main.cpp](src/tx_main.cpp) добавлено кадрирование с преамбулой Баркера-13, длиной кадра, контрольной суммой и поддержкой `--text` / `--file`.
-- В [src/rx_dsp.cpp](src/rx_dsp.cpp) и [gui/sdr_gui.cpp](gui/sdr_gui.cpp) реализованы демодуляция символов в биты, снятие фазовой неоднозначности Костаса (`0/90/180/270`), декодирование текста и сохранение байтов в `rx_decoded.bin`.
+- В [src/rx_dsp.cpp](src/rx_dsp.cpp) и [gui/sdr_gui.cpp](gui/sdr_gui.cpp) реализованы демодуляция символов в биты, снятие фазовой неоднозначности Костаса (`0/90/180/270`), декодирование текста и автосохранение принятых сообщений в `rx_decoded.txt`.
 
 ## Результат работы **WEEK-15**
 
@@ -203,15 +203,10 @@ python3 test/test_success.py
   <img src="docs/images/practice_15.gif" alt="Анимация работы WEEK-15" width="750">
 </p>
 <p align="center">
-  <img src="docs/images/practice_15_end2end.gif" alt="Анимация End2end приема слова в rx_decoded.txt" width="750">
+  <img src="docs/images/practice_15_bpsk.png" alt="Результат работы WEEK-15 в режиме BPSK (2 точки на оси I)" width="750">
 </p>
 
 - Настроены фильтрация принятого сигнала и выбор символьных отсчетов на реальной записи `pluto1.pcm` в графическом анализаторе `sdr_gui`.
-- Все отчёты, графики и результаты вынесены в [docs/README.md](docs/README.md).
-
-<p align="center">
-  <img src="docs/images/practice_9_1.png" alt="Результат недели 9" width="700">
-</p>
 
 ---
 

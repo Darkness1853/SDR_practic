@@ -559,7 +559,7 @@ void SdrGuiApp::render_sidebar()
         dsp_dirty = true;
     }
     if (use_costas_) {
-        if (ImGui::SliderFloat(tr("Полоса Костаса", "Costas BW"), &costas_bw_, 0.01f, 0.30f, "%.2f")) {
+        if (ImGui::SliderFloat(tr("Полоса", "Costas BW"), &costas_bw_, 0.01f, 0.30f, "%.2f")) {
             dsp_dirty = true;
         }
         ImGui::Checkbox(tr("Фаза Костаса", "Costas Phase"), &show_costas_plot_);
@@ -694,7 +694,9 @@ void SdrGuiApp::render_sidebar()
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::TextColored(ImVec4(0.35f, 0.78f, 1.00f, 1.00f), "%s", tr("Статистика", "Statistics"));
-    ImGui::Text("%s: %zu (%.3f %s)", tr("В окне", "Samples"), samples_i_.size(),
+    ImGui::Text("%s: %zu (%.3f %s)",
+                live_mode_.load() ? tr("В буфере", "Buffered") : tr("В файле", "Samples"),
+                samples_i_.size(),
                 static_cast<double>(samples_i_.size()) / cfg_.sample_rate, tr("с", "s"));
     ImGui::Text("I: min %.0f | max %.0f | RMS %.1f", stats_.i_min, stats_.i_max, stats_.i_rms);
     ImGui::Text("Q: min %.0f | max %.0f | RMS %.1f", stats_.q_min, stats_.q_max, stats_.q_rms);
@@ -845,8 +847,9 @@ void SdrGuiApp::render_plots()
 
     ImGui::SameLine();
 
+    const bool has_side_plot = show_cfo_spec_ || (show_costas_plot_ && use_costas_) || use_gardner_ || show_offset_energy_;
     const float right_w = std::max(200.0f, ImGui::GetContentRegionAvail().x);
-    const float eye_w = right_w * 0.60f;
+    const float eye_w = has_side_plot ? right_w * 0.60f : -1.0f;
     const char *eye_title = eye_use_q_
         ? tr("Глазковая диаграмма (Q)", "Eye Diagram (Q)")
         : tr("Глазковая диаграмма (I)", "Eye Diagram (I)");
@@ -916,6 +919,7 @@ void SdrGuiApp::render_plots()
         ImPlot::EndPlot();
     }
 
+    if (has_side_plot) {
     ImGui::SameLine();
 
     if (show_cfo_spec_) {
@@ -958,8 +962,8 @@ void SdrGuiApp::render_plots()
         }
     } else if (use_gardner_) {
         const char *ted_title = show_ted_err_
-            ? tr("Ошибка тайминга (Gardner TED)", "Gardner Timing Error e(n)")
-            : tr("Синхронизация Гарднера (p2 * sps)", "Gardner Timing Offset (p2 * sps)");
+            ? tr("Ошибка TED e(n)", "TED Error e(n)")
+            : tr("Гарднер (p2 * sps)", "Gardner (p2 * sps)");
         if (ImPlot::BeginPlot(ted_title, ImVec2(-1.0f, const_size))) {
             if (show_ted_err_) {
                 ImPlot::SetupAxes(tr("Символ", "Symbol"), "e(n)",
@@ -996,7 +1000,7 @@ void SdrGuiApp::render_plots()
             }
             ImPlot::EndPlot();
         }
-    } else {
+    } else if (show_offset_energy_) {
         if (ImPlot::BeginPlot(tr("Энергия по сдвигу", "Offset Energy"), ImVec2(-1.0f, const_size))) {
             ImPlot::SetupAxes(tr("Сдвиг", "Offset"), tr("Энергия", "Energy"),
                               ImPlotAxisFlags_AutoFit, ImPlotAxisFlags_AutoFit);
@@ -1021,6 +1025,7 @@ void SdrGuiApp::render_plots()
             ImPlot::EndPlot();
         }
     }
+    }
     refit_axes_ = false;
 
     ImGui::EndChild();
@@ -1044,8 +1049,11 @@ void SdrGuiApp::render()
     ImGui::End();
 }
 
-void SdrGuiApp::configure_view(int week_preset, int offset_override, int length_override)
+void SdrGuiApp::configure_view(int week_preset, int offset_override, int length_override, bool force_bpsk)
 {
+    if (force_bpsk) {
+        tx_qpsk_ = false;
+    }
     if (offset_override >= 0) {
         view_offset_ = offset_override;
     }
@@ -1057,12 +1065,14 @@ void SdrGuiApp::configure_view(int week_preset, int offset_override, int length_
         show_symbols_ = true;
         use_gardner_ = false;
         auto_offset_ = (week_preset == 10);
+        show_offset_energy_ = (week_preset == 10);
         use_cfo_ = false;
         auto_cfo_ = false;
         use_costas_ = false;
         show_cfo_spec_ = false;
         show_costas_plot_ = false;
     } else if (week_preset == 11 || week_preset == 12) {
+        show_offset_energy_ = true;
         use_mf_ = true;
         show_symbols_ = true;
         use_gardner_ = true;

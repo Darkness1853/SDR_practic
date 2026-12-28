@@ -13,7 +13,7 @@
 .gitignore
 # Linker files
 *.ilk
-
+*.docx
 # Debugger Files
 *.pdb
 

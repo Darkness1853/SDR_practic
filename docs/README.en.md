@@ -46,7 +46,7 @@
 <details><summary>Task Details</summary>
 
 - **Goal:** build a high-frequency receiver and analyze real radio signal activity on the spectrum.
-- **Result:** tuned the receiver to 2.437 GHz (Wi-Fi channel 6) and visualized packet energy bursts using a Waterfall Sink.
+- **Result:** tuned the receiver to 2.412 GHz (Wi-Fi channel 1) and visualized packet energy bursts using a Waterfall Sink.
 
 <p align="center">
   <img src="images/practice_2_1.png" alt="Wi-Fi Signal Spectrum" width="600">
@@ -86,16 +86,16 @@ Rewrote the project in C++, split transmitter ([tx_main.cpp](../src/tx_main.cpp)
 - **Added functionality:** separate TX and RX execution on two devices, timestamp-synchronized transmission ahead of the RX clock, and continuous binary IQ recording.
 
 <p align="center">
-  <img src="images/practice_5_1.png" alt="Plot 1" width="600">
+  <img src="images/practice_5_1.png" alt="Full overview of received IQ samples (2 SDRs)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_5_2.jpg" alt="Plot 2" width="600">
+  <img src="images/practice_5_2.jpg" alt="Zoomed I/Q pulse burst plot (1)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_5_3.jpg" alt="Plot 3" width="600">
+  <img src="images/practice_5_3.jpg" alt="Zoomed I/Q pulse burst plot (2)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_5_4.jpg" alt="Plot 4" width="600">
+  <img src="images/practice_5_4.jpg" alt="Zoomed I/Q pulse burst plot (3)" width="600">
 </p>
 
 </details>
@@ -116,10 +116,10 @@ Split the project into clean modules (`include/`, `src/`, `gui/`), implemented d
   - Live visualization (GUI) - receives IQ samples in a background thread (or reads a recorded file) and plots real-time `I/Q` waveforms and constellation diagrams.
 
 <p align="center">
-  <img src="images/practice_6_1.png" alt="Waveform" width="600">
+  <img src="images/practice_6_1.png" alt="sdr_gui live view: I/Q waveform and constellation (1)" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_6_2.png" alt="Constellation" width="600">
+  <img src="images/practice_6_2.png" alt="sdr_gui live view: I/Q waveform and constellation (2)" width="600">
 </p>
 
 </details>
@@ -276,7 +276,7 @@ Completed the full End2end pipeline with Barker-13 framing, bit demodulation, an
 - **Added functionality:**
   - TX framing - 16 warmup bits, Barker-13 preamble, length header, payload (`--text` / `--file`), and XOR checksum.
   - RX decoding - bit slicing, Costas phase ambiguity resolution (`0/90/180/270`), and CRC check.
-  - GUI controls - Barker-13 & CRC status, decoded text display, `rx_decoded.bin` export, and live text transmission.
+  - GUI controls - Barker-13 & CRC status, decoded text display, auto-save to `rx_decoded.txt`, and live text transmission.
 
 <p align="center">
   <img src="images/practice_15_1.png" alt="Week 15 Result" width="600">
@@ -285,7 +285,7 @@ Completed the full End2end pipeline with Barker-13 framing, bit demodulation, an
   <img src="images/practice_15.gif" alt="Week 15 Animation" width="600">
 </p>
 <p align="center">
-  <img src="images/practice_15_end2end.gif" alt="End2end Word Reception into rx_decoded.txt" width="600">
+  <img src="images/practice_15_bpsk.png" alt="Week 15 Result in BPSK mode (2 points on I axis)" width="600">
 </p>
 
 </details>

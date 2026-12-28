@@ -27,7 +27,7 @@ public:
     void apply_theme();
     void render();
     bool load_file(const std::string &path);
-    void configure_view(int week_preset, int offset_override, int length_override);
+    void configure_view(int week_preset, int offset_override, int length_override, bool force_bpsk = false);
 
 private:
     void start_live_rx(const std::string &uri, double rx_freq_hz);
@@ -111,6 +111,7 @@ private:
     bool show_ted_err_ = false;
     float gardner_bn_ts_ = 0.01f;
     bool auto_offset_ = false;
+    bool show_offset_energy_ = true;
     bool eye_use_q_ = false;
     bool refit_axes_ = true;
     int symbol_offset_ = 0;

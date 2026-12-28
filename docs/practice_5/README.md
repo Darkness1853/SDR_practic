@@ -12,17 +12,17 @@
 ## Результат
 
 <p align="center">
-  <img src="../images/practice_5_1.png" alt="Просто картинка" width="500">
+  <img src="../images/practice_5_1.png" alt="Общий график принятых IQ-отсчетов (2 SDR)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_5_2.jpg" alt="Просто картинка" width="500">
+  <img src="../images/practice_5_2.jpg" alt="Увеличенный участок пачки импульсов I/Q (1)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_5_3.jpg" alt="Просто картинка" width="500">
+  <img src="../images/practice_5_3.jpg" alt="Увеличенный участок пачки импульсов I/Q (2)" width="500">
 </p>
 
 <p align="center">
-  <img src="../images/practice_5_4.jpg" alt="Просто картинка" width="500">
+  <img src="../images/practice_5_4.jpg" alt="Увеличенный участок пачки импульсов I/Q (3)" width="500">
 </p>
