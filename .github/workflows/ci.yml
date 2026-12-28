@@ -2,7 +2,13 @@ name: CI
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-check:
@@ -46,8 +52,25 @@ jobs:
 
       - name: Check shell and Python scripts
         run: |
-          bash -n run.sh build_libs.sh
+          bash -n run.sh build_libs.sh package.sh
           python3 -m py_compile test/test_success.py
+
+      - name: Package portable Linux bundle
+        run: |
+          chmod +x package.sh
+          ./package.sh build
+
+      - name: Upload portable archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plutosdr-linux-x86_64
+          path: dist/plutosdr-linux-x86_64.tar.gz
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/plutosdr-linux-x86_64.tar.gz
 
       - name: Verify local links in README and docs
         run: |
