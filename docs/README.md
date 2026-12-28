@@ -296,7 +296,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/image.png" alt="" width="750">
+  <img src="images/image.png" alt="Принятые сообщения в rx_decoded.txt" width="750">
 </p>
 
 - Получаемые сообщения (текст) записываем в файл rx_decoded.txt.
